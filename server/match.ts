@@ -9,7 +9,7 @@ import type { Client } from './client';
 export interface Human { acct: string; slot: number; client: Client | null; q: Input[]; ack: number; loaded: boolean; left: boolean; guard: CloakGuard; deep: number }
 const MAX_QUEUE = 12, LOAD_LIMIT = 25_000, ABANDON = 60;
 export class GameMatch {
-  world: World; humans: Human[] = []; done = false; started = false; private evs: Ev[] = []; private born = Date.now(); private acc = 0; private overT = 0; private empty = 0;
+  world: World; humans: Human[] = []; done = false; started = false; private evs: Ev[] = []; private born = Date.now(); private acc = 0; private overT = 0; private settled = false; private empty = 0;
   constructor(public cfg: WorldConfig, seats: (Client | null)[], public ranked: boolean, private onEnd: (m: GameMatch) => Promise<Map<string, { before: number; after: number }>>, private onClose: (m: GameMatch) => void) {
     this.world = new World(cfg);
     seats.forEach((c, i) => { if (c) { this.humans.push({ acct: c.me!.id, slot: i + 1, client: c, q: [], ack: 0, loaded: false, left: false, guard: new CloakGuard(), deep: 0 }); c.match = this; } });
@@ -47,7 +47,7 @@ export class GameMatch {
   }
   private tick(): void {
     const w = this.world;
-    if (this.over()) { this.overT += 1 / 60; if (this.overT > 1) this.close(); return; }
+    if (this.over()) { this.settle(); this.overT += 1 / 60; if (this.overT > 1) this.close(); return; }
     for (const h of this.humans) {
       const r = w.runner(h.slot); if (!r || !h.client) continue;
       r.latency = h.client.rtt / 2000;
@@ -57,8 +57,10 @@ export class GameMatch {
     }
     w.step(); if (w.events.length) { this.evs.push(...w.events); w.events = []; }
     if (w.tick % SNAP_EVERY === 0 || this.over()) this.broadcast();
-    if (this.over()) void this.conclude();
+    if (this.over()) this.settle();
   }
+  /** exactly once, however the match ended: by the rules, a forfeit, or an admin stop */
+  private settle(): void { if (this.settled) return; this.settled = true; void this.conclude(); }
   private broadcast(): void {
     const w = this.world, st = w.tick % 60 === 0 ? w.runners.map(statRow) : null;
     for (const h of this.humans) if (h.client && h.loaded) { h.client.send({ t: 's', d: encode(w, w.runner(h.slot)!, h.ack, this.evs, h.guard) }, true); if (st) h.client.send({ t: 'st', s: st }); }

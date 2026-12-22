@@ -66,7 +66,7 @@ export const FIGHTERS: Fighter[] = [
     bio: 'Former hull-breach engineer who once held a station airlock shut for eleven hours. The suit is the airlock door.',
     passive: { name: 'Hull Plating', desc: 'Kinetic damage taken is reduced 10%, and light hits cannot stagger him twice in a row.' },
     hp: 1130, speed: 0.92, turn: 0.86, evadeCost: 1.15, boost: 0.98, standoff: 5, res: { kinetic: 0.9, energy: 1, pierce: 1.1 },
-    lunge: 16, reach: 5, melee: [M(0.26, 60, 9, 0.36, 0.28), M(0.26, 64, 10, 0.38, 0.28), M(0.38, 112, 40, 0.6, 0.42)],
+    lunge: 14, reach: 4.6, melee: [M(0.29, 54, 9, 0.32, 0.32), M(0.29, 58, 10, 0.34, 0.32), M(0.42, 104, 40, 0.55, 0.5)],
     ranged: { kind: 'slug', wind: 0.2, rec: 0.55, dmg: 40, speed: 62, homing: 0.7, r: 1.2, range: 60, burst: 1, gap: 0, spread: 0 },
     guard: { kind: 'bulwark', name: 'Bulwark', desc: 'Blocks 82% of damage at half the energy cost, but the parry window is tight.', block: 0.82, window: 0.15 },
     q: { id: 'dome', name: 'Aegis Dome', cd: 15, energy: 24, wind: 0.3, use: 'guard', range: 40, desc: 'Raise a dome that stops enemy projectiles and shields allies inside.', weakness: 'Enemies can simply fly in.' },
@@ -80,9 +80,9 @@ export const FIGHTERS: Fighter[] = [
     id: 'solenne', name: 'Solenne Arclight', callsign: 'Daybreak', role: 'Ranger', tagline: 'I counted your turns. You favour left.',
     bio: 'Orbital survey sniper who mapped storms by shooting lightning rods into them. Patience is her entire personality.',
     passive: { name: 'Long Sight', desc: 'Projectile damage rises with distance, up to +25% at 70m.' },
-    hp: 1060, speed: 1.06, turn: 1.06, evadeCost: 0.9, boost: 1, standoff: 38, res: { kinetic: 1.08, energy: 0.95, pierce: 1 },
+    hp: 1100, speed: 1.1, turn: 1.1, evadeCost: 0.85, boost: 1.04, standoff: 38, res: { kinetic: 1.08, energy: 0.95, pierce: 1 },
     lunge: 7, reach: 3.8, melee: [M(0.16, 50, 26, 0.34), M(0.22, 78, 42, 0.5, 0.28)],
-    ranged: { kind: 'bolt', wind: 0.12, rec: 0.3, dmg: 45, speed: 125, homing: 1.1, r: 0.9, range: 115, burst: 1, gap: 0, spread: 0 },
+    ranged: { kind: 'bolt', wind: 0.12, rec: 0.3, dmg: 50, speed: 130, homing: 1.25, r: 1, range: 115, burst: 1, gap: 0, spread: 0 },
     guard: { kind: 'recoil', name: 'Recoil Flare', desc: 'Guarding kicks you backwards out of melee range. Blocks 60%.', block: 0.6, window: 0.18 },
     q: { id: 'rail', name: 'Piercing Rail', cd: 8, energy: 22, wind: 0.62, use: 'ranged', range: 130, desc: 'A charged shot that passes through shields and guards.', weakness: 'A visible aiming line gives the target time to move.' },
     e: { id: 'seekers', name: 'Seeker Swarm', cd: 10, energy: 22, wind: 0.2, use: 'ranged', range: 90, desc: 'Six homing darts that curve in from different angles.', weakness: 'They lose tracking on a sharp evade or behind cover.' },
@@ -152,4 +152,6 @@ export const FIGHTERS: Fighter[] = [
     colors: { pri: 0xf6f3ee, sec: 0x3a7bd5, acc: 0xff8fb1, skin: 0x9c6844, hair: 0x3a1f3d }, unlockLevel: 1, voice: { pitch: 235, formant: 1.16 },
   },
 ];
+/** One-on-one only: team roles do not translate evenly, so duels scale damage dealt by this and damage taken by its inverse. Shown on the profile. */
+export const DUEL_EDGE: Record<string, number> = { kairo: 0.98, nyx: 1.1, bastion: 0.92, solenne: 1.2, tesk: 0.93, vesper: 1.04, orrin: 1.02, ayla: 1.03 };
 export const FIGHTER: Record<string, Fighter> = Object.fromEntries(FIGHTERS.map(f => [f.id, f]));

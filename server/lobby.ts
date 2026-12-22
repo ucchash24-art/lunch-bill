@@ -19,7 +19,7 @@ const NAMES = Object.fromEntries(FIGHTERS.map(f => [f.id, f.name.split(' ')[0]!]
 const pick = <T>(a: readonly T[]): T => a[randomInt(a.length)]!;
 export interface Room { code: string; host: Client; seats: { c: Client; team: number; ready: boolean }[]; mode: ModeId; arena: string; boss: BossId; fill: boolean; diff: Difficulty; match: GameMatch | null }
 interface Waiting { c: Client; kind: QueueKind; mode: ModeId; at: number }
-export interface LobbyOpts { fillAfter?: number }
+export interface LobbyOpts { fillAfter?: number; newPerHour?: number }
 
 export class Lobby {
   clients = new Set<Client>(); matches = new Set<GameMatch>(); rooms = new Map<string, Room>(); private queue: Waiting[] = []; private made = new Map<string, number[]>(); private seated = new Map<string, GameMatch>(); private lastCount = -1;
@@ -53,7 +53,7 @@ export class Lobby {
       if (m.v !== PROTO) { c.err('version', 'This page is out of date. Reload to update.'); return; }
       const name = cleanName(String(m.name ?? '')) || 'Runner'; let me: Account | null = typeof m.token === 'string' && m.token ? await this.db.auth(m.token) : null, token = me ? m.token : '';
       if (!me) { // new device: at most a handful of accounts per address per hour
-        const now = Date.now(), l = (this.made.get(c.ip) ?? []).filter(t => now - t < 3_600_000); if (l.length >= 20) { c.err('limit', 'Too many new profiles from this network. Try again later.'); return; }
+        const now = Date.now(), l = (this.made.get(c.ip) ?? []).filter(t => now - t < 3_600_000); if (l.length >= (this.o.newPerHour ?? 60)) { c.err('limit', 'Too many new profiles from this network. Try again later.'); return; }
         l.push(now); this.made.set(c.ip, l); ({ me, token } = await this.db.create(name));
       } else if (me.name !== name) { me.name = name; await this.db.rename(me.id, name); }
       for (const o of this.clients) if (o !== c && o.me?.id === me.id) { if (o.match) o.match.drop(o); this.off(o); o.bye('You signed in from another window.'); }

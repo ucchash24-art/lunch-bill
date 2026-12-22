@@ -12,7 +12,7 @@ import { damp } from '../core/math';
 type Pose = NonNullable<AnimIn['preview']>;
 export interface Shot { pos: [number, number, number]; look: [number, number, number]; fov: number; roll: number; shift: number }
 export const SHOTS: Record<string, Shot> = {
-  menu: { pos: [-3.4, 1.0, 7.4], look: [0, 0.1, -0.5], fov: 42, roll: -0.12, shift: 0.17 }, roster: { pos: [-1.6, 0.35, 8.4], look: [0, -0.1, 0], fov: 36, roll: 0, shift: 0.02 },
+  menu: { pos: [-3.4, 1.0, 7.4], look: [0, 0.1, -0.5], fov: 42, roll: -0.12, shift: 0.17 }, roster: { pos: [-1.6, 0.35, 8.4], look: [0, -0.25, 0], fov: 38, roll: 0, shift: -0.17 },
   side: { pos: [-6.5, 2.4, 9.5], look: [0, 0.5, 0], fov: 46, roll: -0.05, shift: 0.24 }, far: { pos: [-9, 5, 17], look: [0, 2, 0], fov: 50, roll: -0.06, shift: 0.2 }, result: { pos: [2.6, 0.2, 7.2], look: [0, 0.2, 0], fov: 38, roll: 0.05, shift: 0.24 },
 };
 export class Stage {

@@ -47,13 +47,14 @@ export class Controls {
     el.addEventListener('pointerdown', e => {
       this.onAny(); if (!this.enabled) return; e.preventDefault();
       if (e.pointerType === 'mouse') { this.setDevice('key'); if (this.o.mouseFlight && !document.pointerLockElement) { const r = el.requestPointerLock?.() as unknown; if (r instanceof Promise) r.catch(() => {}); } this.down('Mouse' + e.button); return; }
-      this.setDevice('touch'); try { el.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } const now = performance.now() / 1000, dbl = now - this.lastTap.t < 0.3 && Math.hypot(e.clientX - this.lastTap.x, e.clientY - this.lastTap.y) < 70;
+      this.setDevice('touch'); try { el.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } const now = e.timeStamp / 1000, dbl = now - this.lastTap.t < 0.3 && Math.hypot(e.clientX - this.lastTap.x, e.clientY - this.lastTap.y) < 70;
       this.touches.set(e.pointerId, { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: now, t0: now, moved: false, dx: 0, dy: 0, evade: dbl }); if (dbl) { this.press('evade'); this.lastTap.t = -9; }
     });
     el.addEventListener('pointermove', e => {
       if (!this.enabled) return;
       if (e.pointerType === 'mouse') { if (this.o.mouseFlight && document.pointerLockElement === el) this.mouse(e.movementX, e.movementY); return; }
-      const t = this.touches.get(e.pointerId); if (!t) return; const now = performance.now() / 1000; for (const m of e.getCoalescedEvents?.() ?? [e]) { t.x = m.clientX; t.y = m.clientY; }
+      // time by when the finger moved, not when a busy frame got round to it
+      const t = this.touches.get(e.pointerId); if (!t) return; const now = e.timeStamp / 1000; for (const m of e.getCoalescedEvents?.() ?? [e]) { t.x = m.clientX; t.y = m.clientY; }
       const dx = t.x - t.x0, dy = t.y - t.y0, l = Math.hypot(dx, dy), th = Math.max(16, Math.min(innerWidth, innerHeight) * 0.065) / this.o.sens;
       if (l > th) { const dt = Math.max(0.016, now - t.t), sp = l / dt, c = t.moved ? (dx * t.dx + dy * t.dy) / l : -1;
         // the same finger can chain swipes; dragging on in the same direction carves instead
@@ -62,7 +63,10 @@ export class Controls {
     });
     const end = (e: PointerEvent): void => {
       if (e.pointerType === 'mouse') { this.up('Mouse' + e.button); return; } const t = this.touches.get(e.pointerId); if (!t) return; this.touches.delete(e.pointerId); if (t.evade) { this.release('evade'); return; }
-      const now = performance.now() / 1000; if (!t.moved && now - t.t0 < 0.28 && e.type === 'pointerup') { this.lastTap = { t: now, x: t.x, y: t.y }; this.onTap(t.x, t.y); }
+      const now = e.timeStamp / 1000, dx = e.clientX - t.x0, dy = e.clientY - t.y0, l = Math.hypot(dx, dy);
+      // a flick so quick that no move event arrived before the finger lifted
+      if (!t.moved && e.type === 'pointerup' && l > 14 && now - t.t0 < 0.25) { this.flick(dx / l, -dy / l, Math.min(1.35, 0.8 + l / Math.max(0.016, now - t.t0) / 4200)); return; }
+      if (!t.moved && now - t.t0 < 0.28 && e.type === 'pointerup') { this.lastTap = { t: now, x: t.x, y: t.y }; this.onTap(t.x, t.y); }
     };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); addEventListener('mouseup', e => this.up('Mouse' + e.button));
   }

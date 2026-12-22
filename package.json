@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "start": "node dist-server/index.js",
     "test": "vitest run",
-    "test:e2e": "node tests/e2e/run.mjs",
+    "test:e2e": "vite build && node tests/e2e/run.mjs",
     "balance": "tsx tools/balance.ts"
   },
   "dependencies": {

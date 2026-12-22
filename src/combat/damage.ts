@@ -4,6 +4,7 @@ import { COUNTER_WINDOW, ENERGY_MAX, FLOW_MAX } from '../core/constants';
 import { iframes } from '../movement/flight';
 import type { World } from '../game/world';
 import type { BuffKind, HitResult, HitSpec, Runner, State, Unit } from './types';
+import { DUEL_EDGE } from '../characters/roster';
 
 export const setState = (r: Runner, st: State, d = 0): void => { r.st = st; r.stT = 0; r.stD = d; r.hitDone = false; };
 export const addBuff = (r: Runner, k: BuffKind, t: number, mag = 0, src = 0): void => {
@@ -90,6 +91,7 @@ export const hit = (w: World, u: Unit, h: HitSpec): HitResult => {
     if (a.ch.id === 'vesper' && u.kind === 'runner' && !h.dot && dot(dirOf((u as Runner).body.yaw, (u as Runner).body.pitch), norm(sub(u.pos, a.pos))) > 0.35) dmg *= 1.28;
     if (a.ch.id === 'orrin' && u.kind === 'runner' && (u as Runner).buffs.slow) dmg *= 1.15;
     if (a.bot) dmg *= w.botDamage(a);
+    if (w.cfg.mode === 'duel') dmg *= (DUEL_EDGE[a.ch.id] ?? 1) / (DUEL_EDGE[(u as Runner).ch?.id ?? ''] ?? 1);
   }
   if (u.kind !== 'runner') {
     w.hitUnit(u, dmg, h, a);
