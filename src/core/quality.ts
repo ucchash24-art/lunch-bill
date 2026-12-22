@@ -1,10 +1,10 @@
 export type Tier = 'low' | 'medium' | 'high' | 'ultra';
-export interface Preset { pixelRatio: number; grid: [number, number]; post: boolean; msaa: number; particles: number; density: number }
+export interface Preset { pixelRatio: number; detail: number; msaa: number; ripple: number; waves: number; sky: number; foam: number; bloom: boolean; spray: number; shadow: number }
 export const PRESETS: Record<Tier, Preset> = {
-  low: { pixelRatio: 1, grid: [90, 130], post: false, msaa: 0, particles: 1500, density: 0.35 },
-  medium: { pixelRatio: 1.25, grid: [130, 190], post: true, msaa: 0, particles: 3000, density: 0.65 },
-  high: { pixelRatio: 1.75, grid: [200, 280], post: true, msaa: 4, particles: 6000, density: 1 },
-  ultra: { pixelRatio: 2, grid: [300, 420], post: true, msaa: 4, particles: 10000, density: 1.6 },
+  low: { pixelRatio: 1, detail: 0.5, msaa: 0, ripple: 256, waves: 20, sky: 1024, foam: 512, bloom: false, spray: 0.35, shadow: 0 },
+  medium: { pixelRatio: 1.25, detail: 0.75, msaa: 2, ripple: 512, waves: 28, sky: 1536, foam: 1024, bloom: true, spray: 0.65, shadow: 1024 },
+  high: { pixelRatio: 1.6, detail: 1, msaa: 4, ripple: 512, waves: 40, sky: 2048, foam: 1024, bloom: true, spray: 1, shadow: 2048 },
+  ultra: { pixelRatio: 2, detail: 1.35, msaa: 4, ripple: 512, waves: 48, sky: 4096, foam: 2048, bloom: true, spray: 1.5, shadow: 2048 },
 };
 export function detectTier(gl: WebGL2RenderingContext): Tier {
   const ext = gl.getExtension('WEBGL_debug_renderer_info');

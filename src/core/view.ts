@@ -1,81 +1,48 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { Quad, full } from '../sea/textures';
 import { Adaptive, PRESETS, detectTier, type Tier } from './quality';
 
-const GRADE = {
-  uniforms: { tDiffuse: { value: null }, uRush: { value: 0 }, uHurt: { value: 0 }, uWet: { value: 0 }, uTime: { value: 0 }, uFade: { value: 0 }, uAspect: { value: 1.7 }, uExposure: { value: 1 } },
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }`,
-  fragmentShader: `
-uniform sampler2D tDiffuse; uniform float uRush,uHurt,uWet,uTime,uFade,uAspect,uExposure; varying vec2 vUv;
-float h(vec2 p){ return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5); }
-vec3 aces(vec3 x){ x*=.62; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+const GRADE = `
+uniform sampler2D tC; uniform float uWet,uTime,uFade,uAspect,uExp,uRush,uShaft; uniform vec2 uSunUv; varying vec2 vUv;
+float h(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+// Filmic curve with a long shoulder: sunlit foam and cloud keep their detail and bright blues do not turn purple
+vec3 film(vec3 x){ mat3 A = mat3(.5972,.076,.0284,.3546,.9083,.1338,.0482,.0157,.8378), B = mat3(1.6047,-.1021,-.0033,-.5311,1.1081,-.0728,-.0737,-.006,1.0760); x = A*x; x = (x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081); return clamp(B*x,0.,1.); }
 void main(){
-  vec2 c = vUv-.5; float r = dot(c,c);
-  vec2 uv = vUv;
-  if(uWet>0.){ // droplets sliding down the lens
-    vec2 g = vec2(vUv.x*uAspect,vUv.y)*7.; g.y += uTime*.35*h(vec2(floor(g.x),1.)); vec2 id = floor(g), f = fract(g)-.5;
-    vec2 o = vec2(h(id),h(id+7.))*.6-.3; float d = length((f-o)*vec2(1.3,1.)); float s = .08+.2*h(id+3.);
-    float m = smoothstep(s,s*.35,d)*step(.45,h(id+11.))*uWet; uv -= (f-o)*m*.09;
-  }
-  float ab = r*(.004+.016*uRush+.02*uHurt);
-  vec3 col = vec3(texture2D(tDiffuse,uv-c*ab).r, texture2D(tDiffuse,uv).g, texture2D(tDiffuse,uv+c*ab).b);
-  if(uRush>.02){ vec3 b = col; float j = h(vUv*91.+uTime); for(int i=0;i<8;i++) b += texture2D(tDiffuse, uv-c*(float(i)+j)*.0125*uRush*smoothstep(.02,.3,r)).rgb; col = mix(col,b/9.,.9); }
-  col = aces(col*uExposure);
-  col = mix(vec3(dot(col,vec3(.3,.59,.11))), col, 1.12);
-  col = mix(col, smoothstep(0.,1.,col), .22);
-  col *= 1.-r*(.75+.7*uHurt);
-  col = mix(col, vec3(.55,.02,.02), uHurt*smoothstep(.12,.5,r)*.5);
-  col = mix(col, vec3(.86,.96,.98), uFade);
-  gl_FragColor = vec4(col,1.);
+  vec2 c = vUv-.5, uv = vUv; float r = dot(c,c);
+  if(uWet>.01){ for(int i=0;i<2;i++){ float k = i==0 ? 5. : 11.; vec2 g = vec2(vUv.x*uAspect,vUv.y)*k; float col = floor(g.x); g.y += uTime*.22*h(vec2(col,float(i)+1.))+h(vec2(col,3.)); vec2 id = floor(g), f = fract(g)-.5, o = vec2(h(id),h(id+7.))*.5-.25; float s = .09+.17*h(id+3.), d = length((f-o)*vec2(1.2,.95)); float m = smoothstep(s,s*.3,d)*step(h(id+11.),uWet*.6); uv -= (f-o)*m*1.4/k; } }
+  vec2 ab = c*r*(.0035+.006*uRush); vec3 col = vec3(texture2D(tC,uv-ab).r, texture2D(tC,uv).g, texture2D(tC,uv+ab).b);
+  if(uRush>.02){ vec3 b = col; float j = h(gl_FragCoord.xy+fract(uTime)*61.); for(int i=0;i<6;i++) b += texture2D(tC,uv-c*(float(i)+j)*.006*uRush*smoothstep(.06,.35,r)).rgb; col = b/7.; }
+  if(uShaft>.01){ vec2 d = (uSunUv-uv)*.055; vec2 q = uv; float j = h(gl_FragCoord.xy+fract(uTime)*17.), w = 1.; vec3 s = vec3(0.); q += d*j; for(int i=0;i<14;i++){ vec3 t = texture2D(tC,q).rgb; s += max(min(t,vec3(12.))-2.2,0.)*w; w *= .88; q += d; } col += s*.0016*uShaft; }
+  col *= uExp; col = film(col*1.5);
+  float l = dot(col,vec3(.2126,.7152,.0722)); col = mix(vec3(l),col,1.08); col += (vec3(.0,.008,.022)*(1.-l)*(1.-l)+vec3(.02,.008,-.012)*l*l)*.7;
+  col *= 1.-r*.52; col = mix(col, vec3(.8,.92,1.), uFade); gl_FragColor = vec4(max(col,0.),1.);
   #include <colorspace_fragment>
-  gl_FragColor.rgb += (h(vUv+fract(uTime))-.5)*.022;
-}`,
-};
+  gl_FragColor.rgb += (h(gl_FragCoord.xy+fract(uTime)*91.)-.5)*.016;
+}`;
 
-/** Renderer, post-processing and resolution management. */
+/** Renderer, HDR pipeline and resolution management */
 export class View {
-  readonly renderer: THREE.WebGLRenderer;
-  readonly camera = new THREE.PerspectiveCamera(68, 1, 0.25, 6000);
-  private composer!: EffectComposer; private bloom!: UnrealBloomPass;
-  readonly grade = new ShaderPass(GRADE);
-  readonly adaptive = new Adaptive();
-  tier: Tier; readonly auto: Tier; allowAdaptive = true;
-  onTier: (t: Tier) => void = () => {};
+  readonly renderer: THREE.WebGLRenderer; readonly camera = new THREE.PerspectiveCamera(58, 1, 0.12, 12000); readonly adaptive = new Adaptive();
+  tier: Tier; readonly auto: Tier; allowAdaptive = true; onTier: (t: Tier) => void = () => {}; skip = 0;
+  private rt: THREE.WebGLRenderTarget | null = null; private bloom: UnrealBloomPass | null = null; private q = new Quad(); readonly u = { tC: { value: null as THREE.Texture | null }, uWet: { value: 0 }, uTime: { value: 0 }, uFade: { value: 0 }, uAspect: { value: 1 }, uExp: { value: 1 }, uRush: { value: 0 }, uShaft: { value: 0 }, uSunUv: { value: new THREE.Vector2() } }; private grade = full(GRADE, this.u);
   constructor(canvas: HTMLCanvasElement, private scene: THREE.Scene) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1;
-    this.auto = this.tier = detectTier(this.renderer.getContext() as WebGL2RenderingContext);
-    addEventListener('resize', () => this.resize()); screen.orientation?.addEventListener?.('change', () => this.resize());
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); r.toneMapping = THREE.NoToneMapping; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
+    this.auto = this.tier = detectTier(r.getContext() as WebGL2RenderingContext); addEventListener('resize', () => this.resize()); screen.orientation?.addEventListener?.('change', () => this.resize());
   }
   setTier(t: Tier) {
-    this.tier = t; const p = PRESETS[t]; this.composer?.dispose(); this.bloom?.dispose();
-    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: p.msaa }));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.36, 0.5, 0.95);
-    this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(this.bloom); this.composer.addPass(this.grade);
-    this.adaptive.reset(); this.resize(); this.onTier(t);
+    this.tier = t; const p = PRESETS[t]; this.rt?.dispose(); this.bloom?.dispose(); this.renderer.shadowMap.enabled = p.shadow > 0;
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: p.msaa }); this.bloom = p.bloom ? new UnrealBloomPass(new THREE.Vector2(4, 4), 0.05, 0.6, 3) : null; this.adaptive.reset(); this.resize(); this.onTier(t);
   }
   resize() {
-    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), p = PRESETS[this.tier];
-    const r = Math.min(devicePixelRatio || 1, p.pixelRatio) * this.adaptive.scale;
-    this.renderer.setPixelRatio(r); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(r); this.composer.setSize(w, h);
-    this.bloom.setSize(w * r * 0.5, h * r * 0.5);
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.grade.uniforms.uAspect.value = w / h;
+    if (!this.rt) return; const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), r = Math.min(devicePixelRatio || 1, PRESETS[this.tier].pixelRatio) * this.adaptive.scale;
+    this.renderer.setPixelRatio(r); this.renderer.setSize(w, h, false); const c = this.renderer.domElement; this.rt.setSize(c.width, c.height); this.bloom?.setSize(c.width * 0.5, c.height * 0.5); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.u.uAspect.value = w / h;
   }
-  /** Pixels per metre at 1 m, for particle sizes */
   get pointScale() { return this.renderer.domElement.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360)); }
-  set exposure(e: number) { this.grade.uniforms.uExposure.value = e; this.renderer.toneMappingExposure = e; }
-  /** Number of upcoming render calls to ignore, used when one frame needs several physics steps */
-  skip = 0;
-  measure(ms: number) {
-    if (!this.allowAdaptive) return; if (this.adaptive.update(ms)) { this.resize(); return; }
-    const lower = ({ ultra: 'high', high: 'medium', medium: 'low' } as Partial<Record<Tier, Tier>>)[this.tier]; if (this.adaptive.stuck && lower) this.setTier(lower);
-  }
+  measure(ms: number) { if (!this.allowAdaptive) return; if (this.adaptive.update(ms)) { this.resize(); return; } const lower = ({ ultra: 'high', high: 'medium', medium: 'low' } as Partial<Record<Tier, Tier>>)[this.tier]; if (this.adaptive.stuck && lower) this.setTier(lower); }
   render() {
-    if (this.skip > 0) { this.skip--; return; }
-    if (PRESETS[this.tier].post) { this.renderer.toneMapping = THREE.NoToneMapping; this.composer.render(); }
-    else { this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.setRenderTarget(null); this.renderer.render(this.scene, this.camera); }
+    const r = this.renderer, t = this.rt!; r.info.reset(); r.setRenderTarget(t); r.clear(); r.render(this.scene, this.camera);
+    if (this.bloom) { r.autoClear = false; (this.bloom as unknown as { render(a: THREE.WebGLRenderer, b: null, c: THREE.WebGLRenderTarget, d: number, e: boolean): void }).render(r, null, t, 0, false); r.autoClear = true; }
+    this.u.tC.value = t.texture; this.q.run(r, this.grade, null);
   }
 }

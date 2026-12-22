@@ -1,29 +1,18 @@
 # Tsunami: Break the Deep
 
-A 3D arcade surfing game for desktop and mobile browsers. Outrun a tsunami, smash head-on through incoming breakers, ride barrels, launch off mega swells and fight four sea monsters. TypeScript, Vite, Three.js and custom GLSL; every model, texture and sound is generated in code.
+A surfing game for the browser. No enemies, obstacles, pickups or game over: you glide over open swell, a giant wave rises beside you, and you ride it. Then the sea calms, the sky changes and another one comes.
 
-```
-npm install
-npm run dev      # play at http://localhost:5173 (also served on your local network, so a phone can open it)
-npm run build    # type-check and build to dist/
-npm test         # physics, scoring, collision and save tests
-```
+    npm install
+    npm run dev      # http://localhost:5173
+    npm run build    # static files in dist/
+    npm test
 
-| | Keyboard | Controller | Touch |
+| | Keyboard | Touch | Controller |
 |---|---|---|---|
-| Steer | A D / arrows | Left stick | Drag |
-| Jump / dive | Space / S | A / B | Swipe up / down |
-| Boost | Hold Shift | Right trigger | Double tap |
-| Spin / flip | Q / E | X / right bumper | Flick sideways / up |
-| Break the Deep | F | Y | Two-finger tap |
-| Pause | Esc | Menu | Pause button |
+| Carve | A / D or arrows | Drag sideways | Left stick |
+| Stall into the barrel | S or Shift | Pull down | Triggers or B |
+| Hop | Space | Flick up | A |
+| Pause | Esc | Button, top right | Start |
 
-## Layout
-- `src/world` sea height field (shared by GLSL and TypeScript), sky, ocean, tsunami, barrel, spray, obstacles
-- `src/player` surf physics (no rendering) and the sculpted, skinned, IK-posed surfer (`sculpt.ts` meshes it at load)
-- `src/bosses` boss base class, telegraphed hazards, and the four bosses
-- `src/game` rules (`game.ts`), pacing (`director.ts`) and the level scripts as data (`script.ts`)
-- `src/core` renderer, camera, input, audio, quality tiers, saves
-- `docs/DESIGN.md` design decisions
-
-`?manual` stops the game loop and exposes `window.game`, so automated tests can step time themselves.
+Hold left all the way to the lip to fly. Keep steering early in the air to spin.
+See [docs/DESIGN.md](docs/DESIGN.md) for how it works.
