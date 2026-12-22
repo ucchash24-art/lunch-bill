@@ -31,7 +31,7 @@ interface Touch { id: number; x: number; y: number; x0: number; y0: number; t: n
 
 export class Controls {
   enabled = false; device: 'key' | 'touch' = matchMedia('(pointer: coarse)').matches ? 'touch' : 'key';
-  onLock: () => void = () => {}; onTap: (x: number, y: number) => void = () => {}; onPause: () => void = () => {}; onScore: (on: boolean) => void = () => {}; onDevice: (d: 'key' | 'touch') => void = () => {}; onAny: () => void = () => {};
+  onLock: () => void = () => {}; onTap: (x: number, y: number) => void = () => {}; /** a finger landed: remember what is under it, since targets move before it lifts */ onTouch: (x: number, y: number) => void = () => {}; onPause: () => void = () => {}; onScore: (on: boolean) => void = () => {}; onDevice: (d: 'key' | 'touch') => void = () => {}; onAny: () => void = () => {};
   /** set while the settings screen captures a new key */ capture: ((code: string) => void) | null = null;
   private keys = new Set<string>(); private held = 0; private latched = 0; private last = 0; private queued = 0; private flicks: [number, number][] = []; private dirT: Record<string, number> = {}; private touches = new Map<number, Touch>(); private lastTap = { t: -9, x: 0, y: 0 }; private vx = 0; private vy = 0; private steer: [number, number] = [0, 0]; private mCd = 0; private seq = 0;
   constructor(private el: HTMLElement, public o: ControlOpts) {
@@ -48,7 +48,7 @@ export class Controls {
       this.onAny(); if (!this.enabled) return; e.preventDefault();
       if (e.pointerType === 'mouse') { this.setDevice('key'); if (this.o.mouseFlight && !document.pointerLockElement) { const r = el.requestPointerLock?.() as unknown; if (r instanceof Promise) r.catch(() => {}); } this.down('Mouse' + e.button); return; }
       this.setDevice('touch'); try { el.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } const now = e.timeStamp / 1000, dbl = now - this.lastTap.t < 0.3 && Math.hypot(e.clientX - this.lastTap.x, e.clientY - this.lastTap.y) < 70;
-      this.touches.set(e.pointerId, { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: now, t0: now, moved: false, dx: 0, dy: 0, evade: dbl }); if (dbl) { this.press('evade'); this.lastTap.t = -9; }
+      this.touches.set(e.pointerId, { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: now, t0: now, moved: false, dx: 0, dy: 0, evade: dbl }); if (dbl) { this.press('evade'); this.lastTap.t = -9; } else this.onTouch(e.clientX, e.clientY);
     });
     el.addEventListener('pointermove', e => {
       if (!this.enabled) return;

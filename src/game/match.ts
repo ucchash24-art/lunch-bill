@@ -33,7 +33,7 @@ export class Match {
     const { ctx, s } = this, w = s.world; await Promise.all([this.scene.load((k, t) => p(k * 0.9, t)), ...w.runners.map(r => ctx.portraits.get(r.ch.id, r.skin))]); p(1, 'Ready');
     this.hud = new Hud(w, s.me, ctx.controls, { portrait: r => ctx.portraits.peek(r.ch.id, r.skin), onPause: this.o.onPause, onLock: () => this.lockNext(), scale: ctx.settings.buttonScale, left: ctx.settings.leftHanded, numbers: ctx.settings.numbers }); ctx.layer.append(this.hud.root);
     this.sound = new CombatAudio(ctx.audio, w, s.me, () => this.scene.cam.yaw);
-    const c = ctx.controls; c.onLock = () => this.lockNext(); c.onTap = (x, y) => { const u = pickAt(w, this.me, this.scene.cam.cam, ctx.gfx.w, ctx.gfx.h, x, y); if (u) this.setTarget(u.id); }; c.onPause = this.o.onPause; c.onScore = this.o.onScore; c.onDevice = () => this.hud.keys(); c.enable(true);
+    const c = ctx.controls; c.onLock = () => this.lockNext(); const at = (x: number, y: number): number => pickAt(w, this.me, this.scene.cam.cam, ctx.gfx.w, ctx.gfx.h, x, y)?.id ?? 0; let under = 0; c.onTouch = (x, y) => { under = at(x, y); }; c.onTap = (x, y) => { const id = under || at(x, y); if (id) this.setTarget(id); }; c.onPause = this.o.onPause; c.onScore = this.o.onScore; c.onDevice = () => this.hud.keys(); c.enable(true);
     const base = w.arena.id.split('#')[0]!; ctx.audio.ambience(base); ctx.audio.mood(w.boss ? 'boss' : 'battle', w.boss ? BOSS_IDS.indexOf(w.boss.kind) : Math.max(0, ARENA_IDS.indexOf(base))); this.intro(); this.o.driver?.attach(this);
   }
   setTarget(id: number): void { if (id !== this.tgt) { this.tgt = id; this.ctx.audio.play('ui', undefined, 1.6); } }
@@ -78,5 +78,5 @@ export class Match {
     }
   }
   apply(st: Settings): void { this.ctx.settings = st; Object.assign(this.scene.cam.opts, { shake: st.shake, motion: st.motion, fov: st.fov }); this.hud.ov.numbers = st.numbers; this.hud.root.style.setProperty('--bs', String(st.buttonScale)); this.hud.root.classList.toggle('lefty', st.leftHanded); this.hud.keys(); }
-  dispose(): void { this.o.driver?.dispose(); const c = this.ctx.controls; c.enable(false); c.onLock = c.onPause = () => {}; c.onTap = () => {}; c.onScore = () => {}; c.onDevice = () => {}; this.ctx.audio.flight(0, false, 0); this.ctx.audio.ambience(null); this.hud?.dispose(); this.scene.dispose(); }
+  dispose(): void { this.o.driver?.dispose(); const c = this.ctx.controls; c.enable(false); c.onLock = c.onPause = () => {}; c.onTap = c.onTouch = () => {}; c.onScore = () => {}; c.onDevice = () => {}; this.ctx.audio.flight(0, false, 0); this.ctx.audio.ambience(null); this.hud?.dispose(); this.scene.dispose(); }
 }
