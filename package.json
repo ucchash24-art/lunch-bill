@@ -1,0 +1,38 @@
+{
+  "name": "skybreak-zero-gravity",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SKYBREAK: ZERO GRAVITY - 3D aerial action-combat in the browser",
+  "scripts": {
+    "dev": "vite",
+    "dev:server": "tsx watch server/index.ts",
+    "bake": "tsx tools/bake-models.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --target=node22 --packages=external --outfile=dist-server/index.js",
+    "preview": "vite preview",
+    "start": "node dist-server/index.js",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "balance": "tsx tools/balance.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/saira": "^5.3.1",
+    "@fontsource/chakra-petch": "^5.3.1",
+    "pg": "^8.23.1",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/three": "^0.188.0",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
