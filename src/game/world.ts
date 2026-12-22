@@ -1,6 +1,6 @@
 /**
- * The authoritative simulation. Runs at 60Hz, identically in the browser (offline) and on the server
- * (online). It knows nothing about rendering, audio, UI or sockets: it consumes Inputs, emits Events.
+ * The simulation. Runs at a fixed 60Hz and knows nothing about rendering, audio or UI: it consumes
+ * Inputs and emits Events, so tests and the balance tool run the same code without a browser.
  */
 import { type V3, clone, dist, mul, norm, Rng, sub, v3, yawOf } from '../core/math';
 import { DT } from '../core/constants';
@@ -62,14 +62,13 @@ export class World {
       input: noInput(), prevBtn: 0, shield: 0, shieldT: 0, ult: 0, st: 'fly', stT: 0, stD: 0, tgt: 0, act: 0, step: 0, comboT: 0, hitDone: false, shotsLeft: 0, shotT: 0, basicHits: 0,
       cast: '', cdq: 0, cde: 0, buf: { atk: 0, q: 0, e: 0, f: 0, guard: 0 }, guard: false, guardAge: 9, guardCd: 0, phaseT: 0, counterT: 0, counterTgt: 0, isCounter: false, sharp: false,
       buffs: {}, rush: null, beamDir: v3(0, 0, -1), clash: null, stagImm: 0, comboTaken: 0, comboTakenT: 0, comboHits: 0, comboHitsT: 0, hitBy: new Map(), lastHitBy: 0, respawnT: 0, lives: 0, spree: 0,
-      stats: newStats(), rating: 0, dc: false, skin: p.skin ?? 'default', trail: p.trail ?? 'default', fx: p.fx ?? 'default', title: p.title ?? '', latency: 0, dummy: '', launchT: 0, wish: null,
+      stats: newStats(), rating: 0, skin: p.skin ?? 'default', trail: p.trail ?? 'default', fx: p.fx ?? 'default', title: p.title ?? '', dummy: '', launchT: 0, wish: null,
     };
     this.runners.push(r);
     if (p.bot) this.brains.set(r.id, new Brain(r.id, this.cfg.difficulty, p.persona, this.cfg.seed + i * 77));
     return r;
   }
   /** Swap a human for a bot (disconnect) or back (reconnect). */
-  setBot(r: Runner, bot: boolean): void { r.bot = bot; r.dc = bot; r.wish = null; r.input = noInput(); if (bot) this.brains.set(r.id, new Brain(r.id, 'normal', undefined, this.cfg.seed + r.id)); else this.brains.delete(r.id); }
 
   spawnPoint(team: number, i: number): { pos: V3; yaw: number } {
     let pos: V3;

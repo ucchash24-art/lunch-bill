@@ -1,8 +1,5 @@
 node_modules/
 dist/
-dist-server/
-data/
-.env
 *.log
 test-results/
 tests/e2e/out

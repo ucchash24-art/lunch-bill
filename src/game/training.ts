@@ -5,7 +5,7 @@ import type { Driver, Match } from './match';
 import type { Ev, Runner } from '../combat/types';
 import type { World } from './world';
 import { B } from '../core/constants';
-import { add, clone, dirOf, dist, dot, mul, norm, pitchOf, sub, v3, yawOf, type V3 } from '../core/math';
+import { add, clone, dirOf, dist, dot, mul, norm, pitchOf, sub, v3, yawOf, wrap, type V3 } from '../core/math';
 import { Brain, type Difficulty } from '../ai/brain';
 import { getArena } from '../arenas/arenas';
 import { h, text } from '../ui/dom';
@@ -41,13 +41,23 @@ export class Gates {
   group = new THREE.Group(); list: Gate[] = []; next = 0; private geo = bracket(); private glow = new THREE.TorusGeometry(6.4, 0.1, 6, 64); private on = new THREE.MeshStandardMaterial({ color: 0xf4f7ff, metalness: 0.4, roughness: 0.35, emissive: 0xffb800, emissiveIntensity: 0.25 }); private off = new THREE.MeshStandardMaterial({ color: 0xb9c6de, metalness: 0.4, roughness: 0.5, transparent: true, opacity: 0.55 }); private gOn = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2, 0.15) }); private gOff = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.6, 1.1), transparent: true, opacity: 0.6 }); private last: V3 | null = null; private t = 0;
   constructor(ps: V3[]) { ps.forEach((p, i) => { const a = ps[i - 1] ?? p, b = ps[i + 1] ?? p, n = norm(sub(b, a)), m = new THREE.Group(); m.add(new THREE.Mesh(this.geo, this.off), new THREE.Mesh(this.glow, this.gOff)); m.position.set(p.x, p.y, p.z); m.lookAt(p.x + n.x, p.y + n.y, p.z + n.z); this.group.add(m); this.list.push({ p, n, m, r: 7 }); }); this.paint(); }
   private paint(): void { this.list.forEach((g, i) => { const c = i === this.next; (g.m.children[0] as THREE.Mesh).material = c ? this.on : this.off; (g.m.children[1] as THREE.Mesh).material = c ? this.gOn : this.gOff; g.m.visible = i >= this.next && i < this.next + 4; }); }
-  reset(): void { this.next = 0; this.last = null; this.paint(); }
+  private guided = false;
+  /**
+   * A flick is a fixed 52 degree turn, too coarse to thread a ring by itself. One that lands roughly on the next gate's
+   * bearing settles on it and tracks it until the gate is passed or the pilot flicks somewhere else.
+   */
+  guide(b: { pos: V3; tYaw: number; tPitch: number }, flick: boolean): void {
+    const g = this.current(); if (!g) return; const d = sub(g.p, b.pos), y = yawOf(d), p = pitchOf(d), off = Math.hypot(wrap(y - b.tYaw), p - b.tPitch);
+    if (flick) this.guided = off < 0.75; if (!this.guided || Math.hypot(d.x, d.y, d.z) < 8) return; if (off > 0.9) { this.guided = false; return; } b.tYaw = y; b.tPitch = p;
+  }
+  reset(): void { this.next = 0; this.guided = false; this.last = null; this.paint(); }
   current(): Gate | null { return this.list[this.next] ?? null; }
   /** true on the tick the next gate is threaded */
-  step(p: V3): boolean { const g = this.current(), l = this.last; this.last = clone(p); if (!g || !l) return false; const a = dot(sub(l, g.p), g.n), b = dot(sub(p, g.p), g.n); if (a * b > 0 || a === b) return false; const k = a / (a - b), x = add(l, mul(sub(p, l), k)); if (dist(x, g.p) > g.r) return false; this.next++; this.paint(); return true; }
+  step(p: V3): boolean { const g = this.current(), l = this.last; this.last = clone(p); if (!g || !l) return false; const a = dot(sub(l, g.p), g.n), b = dot(sub(p, g.p), g.n); if (a * b > 0 || a === b) return false; const k = a / (a - b), x = add(l, mul(sub(p, l), k)); if (dist(x, g.p) > g.r) return false; this.next++; this.guided = false; this.paint(); return true; }
   spin(dt: number): void { this.t += dt; for (const g of this.list) g.m.children[0]!.rotation.z = this.t * 0.35; }
   dispose(): void { this.geo.dispose(); this.glow.dispose(); for (const m of [this.on, this.off, this.gOn, this.gOff]) m.dispose(); }
 }
+const flicked = (m: Match, e: readonly Ev[]): boolean => e.some(x => x.t === 'flick' && x.a === m.s.me);
 /** The flight course: carve, dive, thread, reverse, climb. */
 export const coursePath = (): V3[] => { const f = getArena('training').field; return ([[0, 50, 58], [-26, 54, 34], [-52, 48, 8], [-58, 34, -26], [-30, 26, -50], [4, 38, -56], [34, 58, -46], [54, 74, -16], [44, 86, 18], [14, 90, 34], [-10, 74, 14], [-16, 54, -12], [6, 42, -28], [30, 40, -8], [40, 48, 24], [16, 60, 50], [-14, 66, 62], [-44, 58, 46]] as const).map(([x, y, z]) => { const p = v3(x, y, z); f.resolve(p, 8.5); return p; }); };
 export const MEDALS = [{ name: 'Gold', t: 22, c: '#ffc21a' }, { name: 'Silver', t: 27, c: '#b9c6de' }, { name: 'Bronze', t: 35, c: '#d08a4e' }] as const;
@@ -61,8 +71,8 @@ export class CourseDriver implements Driver {
   constructor(best: number, private save: (t: number) => boolean) { this.best = best; }
   attach(m: Match): void { park(m.s.world, m.s.me); m.scene.scene.add(this.g.group); this.el.append(this.n, this.s, h('button', { type: 'button', class: 'btn small', on: { click: () => this.restart(m) } }, 'Restart run')); m.hud.root.append(this.el); this.restart(m); }
   restart(m: Match): void { this.g.reset(); this.on = false; this.t = 0; const a = this.g.list[0]!, st = add(a.p, mul(a.n, -34)); st.y -= 2; m.s.world.arena.field.resolve(st, 2); place(m.me, st, a.p); m.tgt = 0; m.scene.cam.snap(m.me.body.yaw); m.hud.hint('Fly through the bright gate to start the clock. Chain flicks in rhythm to build speed, and boost on the straights.'); }
-  tick(m: Match): void { if (this.on) this.t += 1 / 60; if (this.g.step(m.me.pos)) { const last = this.g.next >= this.g.list.length; m.ctx.audio.play(last ? 'level' : 'pickup'); if (this.g.next === 1) { this.on = true; this.t = 0; m.hud.hint(''); } if (last) { this.on = false; const t = Math.round(this.t * 100) / 100, md = medalFor(t), pb = this.save(t); if (pb) this.best = t; m.hud.say(`${t.toFixed(2)} s`, md ? `${md.name} time${pb ? ', your best yet' : ''}` : pb ? 'Your best yet' : `Best ${this.best.toFixed(2)} s`, 'gold', 3); setTimeout(() => { if (!this.gone) this.restart(m); }, 2600); } } }
-  private gone = false; events(): void {}
+  tick(m: Match): void { this.g.guide(m.me.body, false); if (this.on) this.t += 1 / 60; if (this.g.step(m.me.pos)) { const last = this.g.next >= this.g.list.length; m.ctx.audio.play(last ? 'level' : 'pickup'); if (this.g.next === 1) { this.on = true; this.t = 0; m.hud.hint(''); } if (last) { this.on = false; const t = Math.round(this.t * 100) / 100, md = medalFor(t), pb = this.save(t); if (pb) this.best = t; m.hud.say(`${t.toFixed(2)} s`, md ? `${md.name} time${pb ? ', your best yet' : ''}` : pb ? 'Your best yet' : `Best ${this.best.toFixed(2)} s`, 'gold', 3); setTimeout(() => { if (!this.gone) this.restart(m); }, 2600); } } }
+  private gone = false; events(m: Match, e: readonly Ev[]): void { if (flicked(m, e)) this.g.guide(m.me.body, true); }
   frame(m: Match, dt: number): void { this.g.spin(dt); text(this.n, `${this.t.toFixed(2)}`); text(this.s, `Gate ${Math.min(this.g.next + 1, this.g.list.length)} of ${this.g.list.length}${this.best ? `, best ${this.best.toFixed(2)}` : ''}`); point(m, this.g.current()?.p); }
   dispose(): void { this.gone = true; this.g.dispose(); this.el.remove(); }
 }
@@ -92,7 +102,7 @@ const LESSONS: Lesson[] = [
   { title: 'Climb and dive', key: 'Tap {up} to climb and {down} to dive. Dives build speed, climbs spend it.', touch: 'Swipe up to climb and down to dive. Dives build speed, climbs spend it.', goal: 2, tick: (m, s) => { const p = m.me.body.pitch; if (p > 0.55 && !s.f.up) { s.f.up = true; return 1; } if (p < -0.55 && !s.f.dn) { s.f.dn = true; return 1; } return 0; } },
   { title: 'Reverse', key: 'Double-tap a direction to whip around the other way.', touch: 'Swipe twice quickly in the same direction to whip around the other way.', goal: 2, ev: (e, me) => (e.t === 'reversal' && e.a === me ? 1 : 0) },
   { title: 'Boost', key: 'Hold {evade} to boost. It burns the yellow energy bar.', touch: 'Hold the double-chevron button to boost. It burns the yellow energy bar.', goal: 60, hl: 'evade', tick: m => (m.me.body.boosting ? 1 : 0) },
-  { title: 'Thread the gates', key: 'Fly through five gates.', touch: 'Fly through five gates.', goal: 5, setup: (s, m) => s.gates(m), tick: (m, s) => (s.g?.step(m.me.pos) ? (m.ctx.audio.play('pickup'), 1) : 0) },
+  { title: 'Thread the gates', key: 'Fly through five gates. Flick towards a gate and you line up with it.', touch: 'Fly through five gates. Swipe towards a gate and you line up with it.', goal: 5, setup: (s, m) => s.gates(m), tick: (m, s) => (s.g?.step(m.me.pos) ? (m.ctx.audio.play('pickup'), 1) : 0) },
   { title: 'Lock and strike', key: 'Press {lock} to lock on, get close, then tap {attack} four times for a full combo.', touch: 'Tap an opponent to lock on, get close, then tap the sword four times for a full combo.', goal: 4, hl: 'attack', setup: (s, m) => s.dummies(m, 'still'), ev: (e, me) => (e.t === 'hit' && e.a === me && e.s === 'melee' ? 1 : 0) },
   { title: 'Shoot from range', key: 'The same button fires when your target is far away. Land three shots.', touch: 'The same button fires when your target is far away. Land three shots.', goal: 3, hl: 'attack', setup: (s, m) => { s.dummies(m, 'still'); place(m.me, v3(0, 60, 84), v3(0, 52, 18)); }, ev: (e, me, m) => (e.t === 'hit' && e.a === me && e.s !== 'melee' && e.s === m.me.ch.ranged.kind ? 1 : 0) },
   { title: 'Perfect dodge', key: 'A yellow arc warns of an incoming hit. Tap {evade} just as it turns white.', touch: 'A yellow arc warns of an incoming hit. Double-tap, or press the chevrons, just as it turns white.', goal: 2, hl: 'evade', setup: (s, m) => s.dummies(m, 'melee'), ev: (e, me) => (e.t === 'dodge' && e.a === me ? 1 : 0) },
@@ -118,8 +128,8 @@ export class SchoolDriver implements Driver {
   private prog(l: Lesson): void { this.bar.style.transform = `scaleX(${Math.min(1, this.n / l.goal)})`; }
   private gain(m: Match, n: number): void { if (!n || this.wait > 0) return; const l = LESSONS[this.i]!; this.n += n; this.prog(l); if (this.n >= l.goal) { this.wait = 1.15; m.ctx.audio.play('capture'); m.hud.pop('Done', 'gold'); } }
   private next(m: Match): void { this.i++; if (this.i >= LESSONS.length) { m.hud.hint(''); m.hud.highlight(null); this.done(); return; } this.begin(m); }
-  tick(m: Match): void { if (this.i >= LESSONS.length) return; const r = m.me; this.d?.tick(1 / 60); if (r.hp < r.maxHp * 0.35 && this.i < LESSONS.length - 1) r.hp = r.maxHp; if (this.i < LESSONS.length - 1) r.body.energy = Math.max(r.body.energy, 35); const l = LESSONS[this.i]!; if (l.tick) this.gain(m, l.tick(m, this)); if (this.wait > 0 && (this.wait -= 1 / 60) <= 0) this.next(m); }
-  events(m: Match, e: readonly Ev[]): void { const l = LESSONS[this.i]; if (l?.ev) for (const x of e) this.gain(m, l.ev(x, m.s.me, m, this)); }
+  tick(m: Match): void { if (this.i >= LESSONS.length) return; const r = m.me; this.g?.guide(r.body, false); this.d?.tick(1 / 60); if (r.hp < r.maxHp * 0.35 && this.i < LESSONS.length - 1) r.hp = r.maxHp; if (this.i < LESSONS.length - 1) r.body.energy = Math.max(r.body.energy, 35); const l = LESSONS[this.i]!; if (l.tick) this.gain(m, l.tick(m, this)); if (this.wait > 0 && (this.wait -= 1 / 60) <= 0) this.next(m); }
+  events(m: Match, e: readonly Ev[]): void { if (flicked(m, e)) this.g?.guide(m.me.body, true); const l = LESSONS[this.i]; if (l?.ev) for (const x of e) this.gain(m, l.ev(x, m.s.me, m, this)); }
   private dev = ''; frame(m: Match, dt: number): void { this.g?.spin(dt); if (this.i < LESSONS.length && this.dev !== m.ctx.controls.device) { this.dev = m.ctx.controls.device; this.say(m); } point(m, this.g?.current()?.p); }
   dispose(): void { this.g?.dispose(); this.el.remove(); }
 }

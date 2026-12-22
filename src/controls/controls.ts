@@ -1,6 +1,6 @@
 /**
  * One input layer for keyboard, mouse, touch and on-screen buttons. It produces the same `Input` the
- * simulation, the bots and the server use, so every device has identical mechanics.
+ * simulation and the bots use, so every device has identical mechanics.
  *
  *  keyboard : tap a direction = flick, keep holding = carve
  *  touch    : swipe = flick (fires the moment the swipe crosses the threshold, not on release)

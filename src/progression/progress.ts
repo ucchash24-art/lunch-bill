@@ -8,7 +8,7 @@ import type { Difficulty } from '../ai/brain';
 import type { Stats } from '../combat/types';
 import type { Challenge, Loadout, Save } from '../storage/save';
 
-export interface Result { mode: ModeId; arena: string; char: string; diff: Difficulty | 'online'; online: boolean; ladder: boolean; won: boolean; rating: number; mvp: boolean; time: number; stats: Stats; boss?: string; place: number }
+export interface Result { mode: ModeId; arena: string; char: string; diff: Difficulty; ladder: boolean; won: boolean; rating: number; mvp: boolean; time: number; stats: Stats; boss?: string; place: number }
 export const xpFor = (l: number): number => 350 + (l - 1) * 90;
 export const levelOf = (xp: number): { level: number; into: number; need: number } => { let l = 1; while (xp >= xpFor(l) && l < 100) { xp -= xpFor(l); l++; } return { level: l, into: xp, need: xpFor(l) }; };
 export const masteryFor = (l: number): number => 220 + l * 90;
@@ -17,11 +17,9 @@ export const fighterUnlocked = (s: Save, id: string): boolean => levelOf(s.xp).l
 export const loadout = (s: Save, id: string): Loadout => (s.loadouts[id] ??= { skin: 'default', trail: 'default', fx: 'default', win: 'signature' });
 export const skinUnlocked = (s: Save, id: string, skin: string): boolean => masteryOf(s.mastery[id] ?? 0).level >= (SKINS[id]!.find(k => k.id === skin)?.mastery ?? 0);
 
-// ---------------------------------------------------------------- ladder tiers (shared with online ranked)
+// ---------------------------------------------------------------- ladder tiers
 export const TIERS = [{ name: 'Ground Crew', at: 0, c: '#8a93ab' }, { name: 'Updraft', at: 200, c: '#5fb58a' }, { name: 'Thermal', at: 500, c: '#e08a3c' }, { name: 'Jetstream', at: 900, c: '#3fa9ff' }, { name: 'Stratos', at: 1400, c: '#7a6bff' }, { name: 'Mesos', at: 2000, c: '#ff5f9e' }, { name: 'Skybreaker', at: 2700, c: '#ffb800' }] as const;
 export const tierOf = (rp: number): { i: number; name: string; c: string; div: number; next: number; from: number } => { let i = 0; while (i + 1 < TIERS.length && rp >= TIERS[i + 1]!.at) i++; const t = TIERS[i]!, n = TIERS[i + 1]?.at ?? t.at + 900, d = Math.min(2, Math.floor(((rp - t.at) / (n - t.at)) * 3)); return { i, name: t.name, c: t.c, div: 3 - d, next: n, from: t.at }; };
-/** online Elo (1000 = new) mapped onto the same tiers */
-export const eloToRp = (e: number): number => Math.max(0, Math.round((e - 850) * 2.4));
 export const ladderDiff = (rp: number): Difficulty => { const i = tierOf(rp).i; return i < 1 ? 'easy' : i < 3 ? 'normal' : i < 5 ? 'hard' : 'expert'; };
 export const seasonId = (d = new Date()): string => `${d.getUTCFullYear()}-S${Math.floor(d.getUTCMonth() / 3) + 1}`;
 export const seasonEnds = (d = new Date()): Date => new Date(Date.UTC(d.getUTCFullYear(), Math.floor(d.getUTCMonth() / 3) * 3 + 3, 1));
@@ -61,7 +59,7 @@ export const refresh = (s: Save, now = new Date()): void => {
 
 // ---------------------------------------------------------------- after a match
 export interface Reward { lines: [string, number][]; xp: number; before: number; after: number; unlocks: { kind: string; name: string }[]; ach: Ach[]; done: { text: string; xp: number }[]; mastery: { before: number; after: number }; rp: { before: number; after: number } | null; records: string[] }
-const MULT: Record<string, number> = { easy: 0.8, normal: 1, hard: 1.25, expert: 1.5, online: 1.4 };
+const MULT: Record<string, number> = { easy: 0.8, normal: 1, hard: 1.25, expert: 1.5 };
 const grantAch = (s: Save, r: Reward): void => { for (const a of ACHIEVEMENTS) if (!s.ach[a.id] && a.get(s) >= a.goal) { s.ach[a.id] = Date.now(); s.xp += a.xp; r.xp += a.xp; r.ach.push(a); } };
 const unlocksBetween = (a: number, b: number): Reward['unlocks'] => { const o: Reward['unlocks'] = [], inR = (l: number): boolean => l > a && l <= b; for (const f of FIGHTERS) if (inR(f.unlockLevel)) o.push({ kind: 'Fighter', name: f.name }); for (const t of TRAILS) if (inR(t.level)) o.push({ kind: 'Trail', name: t.name }); for (const t of IMPACTS) if (inR(t.level)) o.push({ kind: 'Impact effect', name: t.name }); for (const t of WINS) if (inR(t.level)) o.push({ kind: 'Victory pose', name: t.name }); for (const [l, n] of [[5, 'Wingmate'], [12, 'Ace'], [25, 'Skybreaker']] as const) if (inR(l)) o.push({ kind: 'Title', name: n }); return o; };
 const blank = (s: Save): Reward => ({ lines: [], xp: 0, before: s.xp, after: s.xp, unlocks: [], ach: [], done: [], mastery: { before: 0, after: 0 }, rp: null, records: [] });
@@ -70,13 +68,13 @@ export const applyMatch = (s: Save, m: Result): Reward => {
   refresh(s); const r = blank(s), q = m.stats, k = MULT[m.diff] ?? 1, add = (n: string, v: number): void => { v = Math.round(v); if (v > 0) { r.lines.push([n, v]); r.xp += v; } };
   add('Match complete', Math.min(120, 40 + m.time * 0.3) * k); if (m.won) add(m.mode === 'boss' ? 'Boss defeated' : m.mode === 'ffa' ? 'First place' : 'Victory', (m.mode === 'boss' ? 220 : 110) * k); add('Performance', m.rating * 1.5 * k); add('Eliminations and assists', Math.min(120, q.elims * 6 + q.assists * 5)); add('Objectives', Math.min(90, q.obj * 1.2)); add('Dodges, parries and clashes', Math.min(90, q.dodges * 5 + q.parries * 6 + q.clashes * 3)); if (m.mvp) add('Top performer', 60);
   const firstBoss = m.mode === 'boss' && m.won && m.boss && !s.bosses[m.boss]; if (firstBoss) add('First time defeating this boss', 500);
-  const t = s.totals; t.matches++; if (m.won) t.wins++; t.time += m.time; for (const f of ['elims', 'deaths', 'assists', 'dmg', 'taken', 'dodges', 'parries', 'obj', 'heal', 'execs', 'counters', 'clashes', 'intercepts', 'breakers', 'slams', 'escapes', 'reversals', 'wallkicks'] as const) t[f] += Math.round(q[f]); if (m.online) t.online++; if (m.mvp) t.mvps++; if (m.rating >= 82) t.sRanks++;
+  const t = s.totals; t.matches++; if (m.won) t.wins++; t.time += m.time; for (const f of ['elims', 'deaths', 'assists', 'dmg', 'taken', 'dodges', 'parries', 'obj', 'heal', 'execs', 'counters', 'clashes', 'intercepts', 'breakers', 'slams', 'escapes', 'reversals', 'wallkicks'] as const) t[f] += Math.round(q[f]); if (m.mvp) t.mvps++; if (m.rating >= 82) t.sRanks++;
   if (m.won) { s.modeWins[m.mode] = (s.modeWins[m.mode] ?? 0) + 1; s.fighterWins[m.char] = (s.fighterWins[m.char] ?? 0) + 1; if (m.boss && (!s.bosses[m.boss] || m.time < s.bosses[m.boss]!)) { if (s.bosses[m.boss]) r.records.push('Fastest clear'); s.bosses[m.boss] = Math.round(m.time * 10) / 10; } }
   const rec = s.records, best = (f: keyof typeof rec, v: number, n: string): void => { if (v > rec[f]) { if (rec[f] > 0) r.records.push(n); rec[f] = Math.round(v); } }; best('bestRating', m.rating, 'Best rating'); best('bestSpree', q.bestSpree, 'Longest streak'); best('maxCombo', q.maxCombo, 'Longest combo'); best('mostElims', q.elims, 'Most eliminations'); best('mostDmg', q.dmg, 'Most damage');
   for (const [g, x] of [[s.daily, DAILY_XP], [s.weekly, WEEKLY_XP]] as const) for (const c of g.items) { const d = CH[c.id]; if (!d || c.done) continue; c.prog = Math.min(d.goal, c.prog + d.add(m)); if (c.prog >= d.goal) { c.done = true; r.done.push({ text: d.text, xp: x }); r.xp += x; } }
   s.xp += r.xp; const mb = masteryOf(s.mastery[m.char] ?? 0).level; s.mastery[m.char] = (s.mastery[m.char] ?? 0) + Math.round(r.lines.reduce((a, l) => a + l[1], 0) * 0.8); r.mastery = { before: mb, after: masteryOf(s.mastery[m.char]!).level };
   if (m.ladder) { const b = s.ladder.rp, ti = tierOf(b).i, d = m.won ? 26 + Math.round((m.rating - 50) * 0.24) : -(6 + ti * 3) + Math.round(Math.max(0, m.rating - 60) * 0.15); s.ladder.rp = Math.max(0, b + (m.won ? Math.max(12, d) : Math.min(-2, d))); s.ladder.best = Math.max(s.ladder.best, s.ladder.rp); r.rp = { before: b, after: s.ladder.rp }; }
-  s.history.unshift({ at: Date.now(), mode: m.mode, arena: m.arena, char: m.char, won: m.won, rating: m.rating, elims: q.elims, deaths: q.deaths, assists: q.assists, dmg: Math.round(q.dmg), online: m.online, diff: m.diff, xp: r.xp }); s.history.length = Math.min(50, s.history.length);
+  s.history.unshift({ at: Date.now(), mode: m.mode, arena: m.arena, char: m.char, won: m.won, rating: m.rating, elims: q.elims, deaths: q.deaths, assists: q.assists, dmg: Math.round(q.dmg), diff: m.diff, xp: r.xp }); s.history.length = Math.min(50, s.history.length);
   grantAch(s, r); r.after = s.xp; r.unlocks = unlocksBetween(levelOf(r.before).level, levelOf(r.after).level); for (const k2 of SKINS[m.char]!) if (k2.mastery && k2.mastery > mb && k2.mastery <= r.mastery.after) r.unlocks.push({ kind: `${FIGHTER[m.char]!.name} skin`, name: k2.name }); return r;
 };
 /** XP outside matches (tutorial). */

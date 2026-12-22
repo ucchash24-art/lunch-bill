@@ -1,7 +1,7 @@
 /**
  * Arena collision. Every solid is an analytic signed-distance primitive; a 3D hash grid makes
  * queries local. Sphere collision, wall sliding, raycasts, AI avoidance and camera occlusion all
- * use the same `sdf(p)` query, on both client and server.
+ * use the same `sdf(p)` query.
  */
 import { type V3, v3, clamp } from '../core/math';
 

@@ -9,8 +9,8 @@
  *  - rhythm           : flicks chained 0.18-0.75s apart build Flow (speed)
  *  - wall kick        : flick away right after touching a surface
  *
- * This function is pure with respect to the body, so the client can replay it for prediction and
- * the server can run it as the authority.
+ * This function is pure with respect to the body, so bots, the player and the tests all fly
+ * by exactly the same rules.
  */
 import { type V3, addTo, clamp, damp, dirOf, dot, mul, rightOf, wrap, yawOf, pitchOf, DEG, len, copy } from '../core/math';
 import { B, BODY_R, BOOST_COST, CRUISE, ENERGY_MAX, ENERGY_REGEN, EVADE_COST, EVADE_IFRAMES, EVADE_TIME, FLOW_MAX } from '../core/constants';

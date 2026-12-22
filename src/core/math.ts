@@ -1,4 +1,4 @@
-/** Minimal allocation-light vector maths shared by the simulation (client AND server). No DOM / Three.js here. */
+/** Minimal allocation-light vector maths shared by the simulation. No DOM / Three.js here. */
 export interface V3 { x: number; y: number; z: number }
 
 export const v3 = (x = 0, y = 0, z = 0): V3 => ({ x, y, z });

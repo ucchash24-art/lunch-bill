@@ -103,9 +103,9 @@ export const hit = (w: World, u: Unit, h: HitSpec): HitResult => {
   if (r.st === 'rush' && r.rush!.warp) return 'immune';
   if (r.phaseT > 0) return 'dodge';
   if (iframes(r.body) && !h.undodgeable && !h.dot) return 'dodge';
-  // ---- guard & parry (latency leniency favours the defender, capped so it cannot be abused)
+  // ---- guard & parry
   if (r.guard && !h.unblockable && !h.dot) {
-    if (r.guardAge < r.ch.guard.window + Math.min(r.latency, 0.08)) { onParry(w, r, h); return 'parry'; }
+    if (r.guardAge < r.ch.guard.window) { onParry(w, r, h); return 'parry'; }
     const g = r.ch.guard;
     r.body.energy -= dmg * (g.kind === 'bulwark' ? 0.055 : 0.12);
     dmg *= 1 - g.block;

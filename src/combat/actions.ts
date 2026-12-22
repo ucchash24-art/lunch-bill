@@ -356,7 +356,7 @@ export const tickRunner = (w: World, r: Runner, dt: number): void => {
     const ev = stepFlight(b, i, r.prevBtn, dt, flightStats(r), w.env, m);
     if (ev & FE.EVADE) {
       w.ev('evade', r.id, 0, clone(r.pos));
-      const win = PERFECT_DODGE + (r.ch.id === 'nyx' ? 0.07 : 0.02) + Math.min(r.latency, 0.08);
+      const win = PERFECT_DODGE + (r.ch.id === 'nyx' ? 0.07 : 0.02);
       if (th && th.tti < win) perfectDodge(w, r, th.src, th.ult);
     }
     if (ev & FE.REVERSAL) { r.stats.reversals++; w.ev('reversal', r.id, 0, r.pos); } else if (ev & FE.PLUNGE) w.ev('plunge', r.id, 0, r.pos); else if (ev & FE.FLICK) w.ev('flick', r.id, 0, r.pos, b.flow);

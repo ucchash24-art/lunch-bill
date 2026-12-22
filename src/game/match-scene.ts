@@ -1,4 +1,4 @@
-/** Binds a World (local or mirrored from the server) to everything visible: arena, fighters, boss, effects, camera. */
+/** Binds a World to everything visible: arena, fighters, boss, effects, camera. */
 import * as THREE from 'three';
 import type { World } from './world';
 import type { Gfx } from '../engine/gfx';
@@ -12,11 +12,11 @@ import { damp, dirOf } from '../core/math';
 import type { Ev, Runner } from '../combat/types';
 
 export type Load = (k: number, what: string) => void;
-export interface SceneOpts { online: boolean; reduced: () => boolean; slowmo: () => boolean; frames: () => boolean }
+export interface SceneOpts { reduced: () => boolean; slowmo: () => boolean; frames: () => boolean }
 
 export class MatchScene {
   scene = new THREE.Scene(); view!: ArenaView; views = new Map<number, RunnerView>(); boss: BossView | null = null; fx!: WorldFx; cam = new ChaseCam(); time = 0;
-  /** client-time scale; only applied offline so online stays in step with the server */ private stopT = 0; private slowS = 1; private slowT = 0; private flashV = 0; private hurt = 0; private env: THREE.Texture | null = null; private focus = new THREE.Vector3();
+  /** hit-stop and slow motion scale the presentation clock, never the tick length */ private stopT = 0; private slowS = 1; private slowT = 0; private flashV = 0; private hurt = 0; private env: THREE.Texture | null = null; private focus = new THREE.Vector3();
   constructor(public world: World, public gfx: Gfx, public me: number, private o: SceneOpts) {}
   async load(p: Load): Promise<void> {
     const w = this.world, g = this.gfx, ids = [...new Set(w.runners.map(r => r.ch.id))]; let n = 0; const total = ids.length + (w.boss ? 1 : 0) + 2;
@@ -24,7 +24,7 @@ export class MatchScene {
     const [mods, bm] = await Promise.all([Promise.all(ids.map(async i => { const m = await loadModel(i); tick('Sculpting fighters'); return [i, m] as const; })).then(Object.fromEntries), w.boss ? loadBoss(w.boss.kind).then(m => { tick('Waking the boss'); return m; }) : null]);
     await new Promise(r => setTimeout(r, 0)); this.view = buildArena(w.arena, g.q); this.scene.add(this.view.group); tick('Raising the arena'); await new Promise(r => setTimeout(r, 0));
     const k = this.view.look; this.scene.fog = new THREE.FogExp2(new THREE.Color(k.fog), k.fogD); this.env = g.envFrom(this.view.sky); this.scene.environment = this.env; this.scene.environmentIntensity = 0.75; g.exposure = k.exposure; g.bloom = k.bloom;
-    this.fx = new WorldFx({ world: w, me: () => this.me, view: i => this.views.get(i), boss: () => this.boss, cam: this.cam, flash: (v, c) => { if (this.o.reduced()) v *= 0.35; if (v > this.flashV) { this.flashV = v; g.grade.flashCol.set(c ?? 0xffffff); } }, stop: s => { if (!this.o.online && this.o.frames()) this.stopT = Math.max(this.stopT, s); }, slow: (s, d) => { if (!this.o.online && this.o.slowmo()) { this.slowS = s; this.slowT = Math.max(this.slowT, d); } }, lightning: v => this.view.flash(this.o.reduced() ? v * 0.3 : v), look: k, reduced: this.o.reduced });
+    this.fx = new WorldFx({ world: w, me: () => this.me, view: i => this.views.get(i), boss: () => this.boss, cam: this.cam, flash: (v, c) => { if (this.o.reduced()) v *= 0.35; if (v > this.flashV) { this.flashV = v; g.grade.flashCol.set(c ?? 0xffffff); } }, stop: s => { if (this.o.frames()) this.stopT = Math.max(this.stopT, s); }, slow: (s, d) => { if (this.o.slowmo()) { this.slowS = s; this.slowT = Math.max(this.slowT, d); } }, lightning: v => this.view.flash(this.o.reduced() ? v * 0.3 : v), look: k, reduced: this.o.reduced });
     this.fx.p.amount = g.q.particles; this.scene.add(this.fx.group);
     for (const r of w.runners) this.addRunner(r, mods[r.ch.id]!);
     if (w.boss && bm) { this.boss = new BossView(w.boss, bm, this.fx, g.q.tier === 'low'); this.scene.add(this.boss.group); }

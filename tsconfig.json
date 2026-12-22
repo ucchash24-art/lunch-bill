@@ -5,5 +5,5 @@
     "strict": true, "skipLibCheck": true, "noEmit": true, "allowImportingTsExtensions": true,
     "noFallthroughCasesInSwitch": false, "isolatedModules": true
   },
-  "include": ["src", "server", "tools", "tests"]
+  "include": ["src", "tools", "tests"]
 }

@@ -46,7 +46,7 @@ export interface Runner extends Unit {
   guard: boolean; guardAge: number; guardCd: number; phaseT: number; counterT: number; counterTgt: number; isCounter: boolean; sharp: boolean;
   buffs: Partial<Record<BuffKind, Buff>>; rush: Rush | null; beamDir: V3; clash: Clash | null; stagImm: number; comboTaken: number; comboTakenT: number;
   comboHits: number; comboHitsT: number; hitBy: Map<number, number>; lastHitBy: number; respawnT: number; lives: number; spree: number;
-  stats: Stats; rating: number; dc: boolean; skin: string; trail: string; fx: string; title: string; latency: number; dummy: string; launchT: number; ramT?: number; execT?: number; wish: { yaw: number; pitch: number } | null;
+  stats: Stats; rating: number; skin: string; trail: string; fx: string; title: string; dummy: string; launchT: number; ramT?: number; execT?: number; wish: { yaw: number; pitch: number } | null;
 }
 
 export interface Clash { a: number; b: number; t: number; dur: number; beat: number; ult: boolean; pa: number; pb: number }

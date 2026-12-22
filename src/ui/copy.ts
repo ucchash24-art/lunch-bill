@@ -10,5 +10,5 @@ export const CREDITS: [string, string[]][] = [
   ['Game', ['Skybreak: Zero Gravity is an original game. Its fighters, arenas, bosses, sculpts, animation, music and sound were made for it.']],
   ['Sound and music', ['Every effect, voice reaction and song is synthesised live in your browser. No recordings are used.']],
   ['Characters', ['All fighters and bosses are sculpted in code and baked to meshes by tools included with the source.']],
-  ['Open source', ['three.js, MIT licence', 'Saira typeface by Omnibus-Type, SIL Open Font Licence 1.1', 'ws, MIT licence', 'node-postgres, MIT licence', 'Vite, Vitest, tsx, esbuild and TypeScript for building and testing']],
+  ['Open source', ['three.js, MIT licence', 'Saira typeface by Omnibus-Type, SIL Open Font Licence 1.1', 'Vite, Vitest, tsx and TypeScript for building and testing']],
 ];
