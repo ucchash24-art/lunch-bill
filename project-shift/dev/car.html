@@ -1,0 +1,7 @@
+<body style="margin:0;background:#334"><script type="module">
+import * as T from 'three';import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
+const r=new T.WebGLRenderer({antialias:true});r.setSize(1400,800);document.body.append(r.domElement);r.toneMapping=T.ACESFilmicToneMapping;const s=new T.Scene();s.background=new T.Color('#556');s.environment=new T.PMREMGenerator(r).fromScene(new RoomEnvironment()).texture;const c=new T.PerspectiveCamera(35,1400/800,.1,100);c.position.set(-6,3,-9);c.lookAt(0,.4,0);
+const C={paint:'#a01',trim:'#111',glass:'#000',chrome:'#ccc',rim:'#222',caliper:'#c80',disc:'#888',tire:'#080808',seat:'#711',dark:'#050505',brake:'#f00',head:'#fff',signal:'#f80'};
+let n=0;const l=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);for(const [f,x] of [['hero',-1.8],['traffic',1.8]]){const g=await l.loadAsync('/models/'+f+'.glb');g.scene.position.x=x;g.scene.traverse(o=>{if(o.isMesh){const k=o.material.name.split(':')[0];o.material=new T.MeshStandardMaterial({color:C[k],roughness:k=='tire'?.9:.25,metalness:/chrome|rim|paint/.test(k)?.8:0})}});s.add(g.scene)}
+r.render(s,c);document.title='ok';
+</script>

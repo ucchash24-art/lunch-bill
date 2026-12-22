@@ -1,0 +1,12 @@
+<base href="/">
+<body style="margin:0;background:#000"><canvas id=c style="width:100vw;height:100vh;display:block"></canvas><script type="module">
+import '@fontsource-variable/anybody/standard.css';
+import {View} from '/src/render/view.ts';import {World} from '/src/sim/world.ts';import {Autopilot} from '/src/sim/autopilot.ts';
+const q=new URLSearchParams(location.search),v=new View(c,q.get('q')||'high');await v.load(()=>{});v.resize(innerWidth,innerHeight);
+const seed=+(q.get('seed')||3),w=new World(seed),b=new Autopilot(w);w.spec.armor;w.p.armor=99;v.attach(w);const T=+(q.get('t')||8);
+while(q.has('d')?!(w.track.at(w.p.s).district==q.get('d')&&!w.track.at(w.p.s).tunnel&&w.p.s-w.track.at(w.p.s).s0>250):w.time<T){b.update(1/60);w.step(1/60);w.events.length=0}
+if(q.has('dim')&&w.p.dim!=+q.get('dim')){w.p.cool=0;w.p.energy=100;w.shift()}
+v.attach(w);v.rainGoal=.6;if(q.has('orbit'))v.orbit=+q.get('orbit');
+if(q.has('at')){w.p.s=+q.get('at');}const n=+(q.get('n')||5);for(let i=0;i<n;i++){if(!q.has('mid')){v.wave=9999;v.kick=0;v.shock=9}w.step(1/60);for(const e of w.events)v.react(e);w.events.length=0;if(!q.has('mid'))w.p.phase=0;v.frame(i<n-1?1/60:1/60,1/60,q.get('shot')||'race')}
+console.log('calls',v.gl.info.render.calls,'tris',v.gl.info.render.triangles,'s',w.p.s|0,w.track.at(w.p.s).district);document.title='ok';
+</script>
