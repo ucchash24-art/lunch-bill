@@ -50,7 +50,7 @@ export class Gates {
 }
 /** The flight course: carve, dive, thread, reverse, climb. */
 export const coursePath = (): V3[] => { const f = getArena('training').field; return ([[0, 50, 58], [-26, 54, 34], [-52, 48, 8], [-58, 34, -26], [-30, 26, -50], [4, 38, -56], [34, 58, -46], [54, 74, -16], [44, 86, 18], [14, 90, 34], [-10, 74, 14], [-16, 54, -12], [6, 42, -28], [30, 40, -8], [40, 48, 24], [16, 60, 50], [-14, 66, 62], [-44, 58, 46]] as const).map(([x, y, z]) => { const p = v3(x, y, z); f.resolve(p, 8.5); return p; }); };
-export const MEDALS = [{ name: 'Gold', t: 21, c: '#ffc21a' }, { name: 'Silver', t: 26, c: '#b9c6de' }, { name: 'Bronze', t: 34, c: '#d08a4e' }] as const;
+export const MEDALS = [{ name: 'Gold', t: 22, c: '#ffc21a' }, { name: 'Silver', t: 27, c: '#b9c6de' }, { name: 'Bronze', t: 35, c: '#d08a4e' }] as const;
 export const medalFor = (t: number): (typeof MEDALS)[number] | null => (t > 0 ? MEDALS.find(m => t <= m.t) ?? null : null);
 
 const park = (w: World, me: number): void => { for (const r of w.runners) if (r.id !== me) { r.alive = false; r.respawnT = 1e9; r.bot = true; w.brains.delete(r.id); } };
