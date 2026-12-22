@@ -16,4 +16,10 @@ One idea: the ride itself has to feel good. Anything that interrupts it is out.
 `tests/ride.test.ts` guards the feel: peak camera acceleration, board rotation speed, framing on wide and upright screens, camera never under water, and the same ride at 30 and 144 fps.
 
 ## Quality (`src/core/quality.ts`)
-Resolution adapts first, then the preset drops if frames are still slow.
+Resolution adapts first, then the preset drops if frames are still slow. A screen never reports frames faster than its refresh, so sharpness is won back by trying one step up after a calm spell, waiting longer after each failure (`tests/quality.test.ts`).
+
+## The surfer (`src/player`)
+`sculpt.ts` meshes blended volumes at load, skipping empty space; `body.ts` is the anatomy; `materials.ts` draws neoprene, skin and hair from the neutral pose, so patterns stay crisp and move with the body. Detail thinner than the mesh cell (nostrils, lashes, brows, mouth line) is painted, not sculpted. Every patched material needs its own cache key.
+
+## Sound (`src/core/audio.ts`)
+Synthesised. Targets: about -18 LUFS, true peak below -1 dBTP, nothing below 45 Hz. The sea hushes while the board is in the air so the landing is heard.

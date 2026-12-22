@@ -28,22 +28,25 @@ export function field(blobs: Blob[]) {
   };
 }
 
-/** Naive surface nets, with vertices then snapped onto the true surface */
-export function sculpt(f: (x: number, y: number, z: number) => number, lo: P3, hi: P3, cell: number) {
+const BLOCK = 6;
+/** Naive surface nets, with vertices then snapped onto the true surface. Space is split into blocks: those that cannot touch the surface are skipped, the rest only see the blobs near them. */
+export function sculpt(blobs: Blob[], lo: P3, hi: P3, cell: number) {
   const n = [0, 1, 2].map(i => Math.ceil((hi[i] - lo[i]) / cell) + 1), [nx, ny, nz] = n, v = new Float32Array(nx * ny * nz), at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const d = v[at(i, j, k)] = f(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell);
-    // far from the surface: the next few samples cannot cross it
-    if (d > cell * 4) { const skip = Math.min(nx - 1 - i, Math.floor((d / cell) * 0.45)); for (let s = 1; s <= skip; s++) v[at(i + s, j, k)] = d; i += skip; }
+  const all = field(blobs), bx = Math.ceil(nx / BLOCK), by = Math.ceil(ny / BLOCK), local: (typeof all | undefined)[] = [], R = BLOCK * cell * 0.5 * 1.7321 * 1.12, own = (i: number, j: number, k: number) => Math.floor(i / BLOCK) + bx * (Math.floor(j / BLOCK) + by * Math.floor(k / BLOCK));
+  for (let k0 = 0; k0 < nz; k0 += BLOCK) for (let j0 = 0; j0 < ny; j0 += BLOCK) for (let i0 = 0; i0 < nx; i0 += BLOCK) {
+    const h = (BLOCK - 1) / 2, cx = lo[0] + (i0 + h) * cell, cy = lo[1] + (j0 + h) * cell, cz = lo[2] + (k0 + h) * cell, d = all(cx, cy, cz), i1 = Math.min(nx, i0 + BLOCK), j1 = Math.min(ny, j0 + BLOCK), k1 = Math.min(nz, k0 + BLOCK);
+    let f: typeof all | undefined; if (Math.abs(d) < R + cell) f = local[own(i0, j0, k0)] = field(blobs.filter(b => one(b, cx, cy, cz) < Math.abs(d) + 2 * R + b.k + 0.012));
+    for (let k = k0; k < k1; k++) for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) v[at(i, j, k)] = f ? f(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell) : d;
   }
-  const id = new Int32Array(v.length).fill(-1), pos: number[] = [], idx: number[] = [], C = [0, 1, 2, 3, 4, 5, 6, 7].map(c => [c & 1, (c >> 1) & 1, (c >> 2) & 1]);
+  const id = new Int32Array(v.length).fill(-1), pos: number[] = [], idx: number[] = [], near: (typeof all)[] = [], C = [0, 1, 2, 3, 4, 5, 6, 7].map(c => [c & 1, (c >> 1) & 1, (c >> 2) & 1]);
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const o = at(i, j, k), in0 = v[o] < 0, r = nx * ny; if (v[o + 1] < 0 === in0 && v[o + nx] < 0 === in0 && v[o + nx + 1] < 0 === in0 && v[o + r] < 0 === in0 && v[o + r + 1] < 0 === in0 && v[o + r + nx] < 0 === in0 && v[o + r + nx + 1] < 0 === in0) continue;
     let m = 0, x = 0, y = 0, z = 0;
     for (let c = 0; c < 8; c++) for (const b of [1, 2, 4]) {
       if (c & b) continue; const p = C[c], q = C[c | b], a0 = v[at(i + p[0], j + p[1], k + p[2])], a1 = v[at(i + q[0], j + q[1], k + q[2])];
       if (a0 < 0 === a1 < 0) continue; const t = a0 / (a0 - a1); m++; x += p[0] + (q[0] - p[0]) * t; y += p[1] + (q[1] - p[1]) * t; z += p[2] + (q[2] - p[2]) * t;
     }
-    if (m) { id[at(i, j, k)] = pos.length / 3; pos.push(lo[0] + (i + x / m) * cell, lo[1] + (j + y / m) * cell, lo[2] + (k + z / m) * cell); }
+    if (m) { id[at(i, j, k)] = pos.length / 3; near.push(local[own(i, j, k)] ?? all); pos.push(lo[0] + (i + x / m) * cell, lo[1] + (j + y / m) * cell, lo[2] + (k + z / m) * cell); }
   }
   const quad = (a: number, b: number, c: number, d: number, flip: boolean) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (flip) idx.push(a, c, b, a, d, c); else idx.push(a, b, c, a, c, d); };
   for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
@@ -52,11 +55,12 @@ export function sculpt(f: (x: number, y: number, z: number) => number, lo: P3, h
     if (s !== v[at(i, j + 1, k)] < 0) quad(id[at(i - 1, j, k - 1)], id[at(i - 1, j, k)], id[at(i, j, k)], id[at(i, j, k - 1)], !s);
     if (s !== v[at(i, j, k + 1)] < 0) quad(id[at(i - 1, j - 1, k)], id[at(i, j - 1, k)], id[at(i, j, k)], id[at(i - 1, j, k)], !s);
   }
-  const nor: number[] = [], e = cell * 0.4;
-  for (let i = 0; i < pos.length; i += 3) for (let pass = 0; pass < 3; pass++) {
-    const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]], gx = f(x + e, y, z) - f(x - e, y, z), gy = f(x, y + e, z) - f(x, y - e, z), gz = f(x, y, z + e) - f(x, y, z - e), l = Math.hypot(gx, gy, gz) || 1;
+  // four probes on a tetrahedron give both the distance and the gradient; snap twice, then keep the last gradient as the normal
+  const nor: number[] = [], e = cell * 0.3;
+  for (let i = 0; i < pos.length; i += 3) for (let pass = 0, f = near[i / 3]; pass < 3; pass++) {
+    const x = pos[i], y = pos[i + 1], z = pos[i + 2], a = f(x + e, y - e, z - e), b = f(x - e, y - e, z + e), c = f(x - e, y + e, z - e), d = f(x + e, y + e, z + e), gx = a - b - c + d, gy = c + d - a - b, gz = b + d - a - c, l = Math.hypot(gx, gy, gz) || 1;
     if (pass === 2) { nor.push(gx / l, gy / l, gz / l); break; }
-    const d = Math.max(-cell, Math.min(cell, f(x, y, z))) * 0.8; pos[i] -= (gx / l) * d; pos[i + 1] -= (gy / l) * d; pos[i + 2] -= (gz / l) * d;
+    const o = Math.max(-cell, Math.min(cell, (a + b + c + d) / 4)) * 0.9; pos[i] -= (gx / l) * o; pos[i + 1] -= (gy / l) * o; pos[i + 2] -= (gz / l) * o;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);

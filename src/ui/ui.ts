@@ -1,6 +1,6 @@
 import type { Game } from '../game/game';
 type Screen = 'title' | 'ride' | 'pause';
-const KEYS = [['A  D', 'Carve up and down the wave'], ['S', 'Stall, to let the barrel catch you'], ['Space', 'Hop'], ['Esc', 'Pause']], TOUCH = [['Drag', 'Carve up and down the wave'], ['Pull down', 'Stall, to let the barrel catch you'], ['Flick up', 'Hop']];
+const KEYS = [['A  D', 'Carve up and down the wave'], ['S', 'Stall, to let the barrel catch you'], ['Space', 'Hop'], ['Esc', 'Pause']], TOUCH = [['Drag', 'Carve up and down the wave'], ['Pull down', 'Stall, to let the barrel catch you'], ['Flick up', 'Hop (or tap with your other thumb)']];
 /** Almost nothing on screen: a title, a pause sheet, and one quiet line of text when it matters. */
 export class UI {
   screen: Screen = 'title'; private g!: Game; private q = <T extends HTMLElement>(s: string) => this.root.querySelector<T>(s)!; private t = 0; private queue: [string, string, number][] = [];

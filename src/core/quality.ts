@@ -16,18 +16,24 @@ export function detectTier(gl: WebGL2RenderingContext): Tier {
   if (/intel|uhd|iris|vega/.test(gpu)) return 'medium';
   return 'high';
 }
-/** Trims render resolution when frames run long and restores it when there is headroom. */
+/**
+ * Trims render resolution when frames run long, and tries to win it back later. A screen never reports frames faster than its refresh,
+ * so headroom cannot be seen, only tested: after a calm spell go one step sharper, and if that proves too much step back and wait longer.
+ */
 export class Adaptive {
-  scale = 1; private avg = 16; private wait = 1;
+  scale = 1; private avg = 16; private wait = 1; private calm = 0; private patience = 8; private trial = 0;
   /** Still too slow at the lowest resolution */
   get stuck() { return this.scale <= 0.61 && this.avg > 24 && this.wait <= 0; }
   update(ms: number): boolean {
     if (ms > 250) return false; // tab switch or stall
-    this.avg += (ms - this.avg) * 0.07; this.wait -= ms / 1000;
+    const s = ms / 1000; this.avg += (ms - this.avg) * 0.07; this.wait -= s; this.trial -= s; this.calm = this.avg < 18.2 ? this.calm + s : 0;
     if (this.wait > 0) return false;
-    if (this.avg > 19.5 && this.scale > 0.6) { this.scale = Math.max(0.6, this.scale * (this.avg > 30 ? 0.72 : 0.88)); this.wait = 0.8; return true; }
-    if (this.avg < 14.5 && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.07); this.wait = 5; return true; }
+    if (this.avg > 19.5 && this.scale > 0.6) {
+      if (this.trial > 0) this.patience = Math.min(120, this.patience * 2.5);
+      this.scale = Math.max(0.6, this.scale * (this.avg > 30 && this.trial <= 0 ? 0.72 : 0.9)); this.wait = 0.8; this.calm = 0; return true;
+    }
+    if (this.calm > this.patience && this.scale < 1) { this.scale = Math.min(1, this.scale * 1.09); this.wait = 1; this.calm = 0; this.trial = 4; return true; }
     return false;
   }
-  reset() { this.scale = 1; this.avg = 16; this.wait = 1; }
+  reset() { this.scale = 1; this.avg = 16; this.wait = 1; this.calm = 0; this.patience = 8; this.trial = 0; }
 }

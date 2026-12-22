@@ -11,7 +11,7 @@ A surfing game for the browser. No enemies, obstacles, pickups or game over: you
 |---|---|---|---|
 | Carve | A / D or arrows | Drag sideways | Left stick |
 | Stall into the barrel | S or Shift | Pull down | Triggers or B |
-| Hop | Space | Flick up | A |
+| Hop | Space | Flick up, or tap with the other thumb | A |
 | Pause | Esc | Button, top right | Start |
 
 Hold left all the way to the lip to fly. Keep steering early in the air to spin.

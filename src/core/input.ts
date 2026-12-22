@@ -15,7 +15,8 @@ export class Input {
     });
     addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.clear());
     const o = { passive: false } as const, mine = (e: TouchEvent) => [...e.changedTouches].find(t => t.identifier === this.f?.id);
-    el.addEventListener('touchstart', e => { e.preventDefault(); this.touch = true; if (!this.enabled || this.f) return; const t = e.changedTouches[0]; this.f = { id: t.identifier, ax: t.clientX, ay: t.clientY, x: t.clientX, y: t.clientY, fx: t.clientX, fy: t.clientY, ft: e.timeStamp, done: false }; }, o);
+    el.addEventListener('touchstart', e => { e.preventDefault(); this.touch = true; if (!this.enabled) return; if (this.f) { this.onHop(); return; } // one thumb steers, a tap with the other hops
+      const t = e.changedTouches[0]; this.f = { id: t.identifier, ax: t.clientX, ay: t.clientY, x: t.clientX, y: t.clientY, fx: t.clientX, fy: t.clientY, ft: e.timeStamp, done: false }; }, o);
     el.addEventListener('touchmove', e => {
       e.preventDefault(); const t = mine(e), f = this.f; if (!t || !f) return; const r = this.reach; f.x = t.clientX; f.y = t.clientY; f.ax = Math.max(f.x - r, Math.min(f.x + r, f.ax)); f.ay = Math.min(f.ay, f.y + r * 0.2); f.ay = Math.max(f.ay, f.y - r * 1.7);
       if (e.timeStamp - f.ft > 220) { f.ft = e.timeStamp; f.fx = f.x; f.fy = f.y; f.done = false; } if (!f.done && f.fy - f.y > r * 0.75 && f.fy - f.y > Math.abs(f.x - f.fx) * 1.3) { f.done = true; this.onHop(); }

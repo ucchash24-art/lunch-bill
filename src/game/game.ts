@@ -23,7 +23,7 @@ const v = new THREE.Vector3(), side = new THREE.Vector3();
 
 export class Game {
   readonly scene = new THREE.Scene(); readonly view: View; readonly sea = new Sea(); readonly rider = new Rider(this.sea); readonly session = new Session(this.sea, this.rider); readonly cam: RideCamera;
-  readonly audio = new Audio(); readonly save = new Save(); readonly input: Input; readonly surfer = new Surfer(); readonly sky: Sky; readonly spray: Spray; private rip: Ripples; private trail = new Trail(); readonly water: Water; private foam: THREE.Texture; private hemi = new THREE.HemisphereLight('#bfe0ff', '#1277b8', 0);
+  readonly audio = new Audio(); readonly save = new Save(); readonly input: Input; readonly surfer = new Surfer(matchMedia("(pointer: coarse)").matches ? 0.75 : 1); readonly sky: Sky; readonly spray: Spray; private rip: Ripples; private trail = new Trail(); readonly water: Water; private foam: THREE.Texture; private hemi = new THREE.HemisphereLight('#bfe0ff', '#1277b8', 0);
   private quad = new Quad(); private sun = 0; private wet = 0; private taught = 0; private rideFrom = 0; private idle = 0; private t = 0; private foamSize = 0;
   constructor(canvas: HTMLCanvasElement, private ui: UI) {
     const vw = this.view = new View(canvas, this.scene), r = vw.renderer, q = this.save.data.settings.quality, tier = q === 'auto' ? vw.auto : q, p = PRESETS[tier]; this.cam = new RideCamera(vw.camera, this.sea);

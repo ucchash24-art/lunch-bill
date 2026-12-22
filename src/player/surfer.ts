@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BONES, FORE, REST, SHIN, THIGH, UPPER, footGeometry, hairGeometry, handGeometry, headGeometry, suitGeometry } from './body';
+import { BONES, EYE, FORE, REST, SHIN, THIGH, UPPER, eyeGeometry, flyaways, footGeometry, hairGeometry, handGeometry, headGeometry, suitGeometry } from './body';
+import { hairMaterial, skinMaterial, suitMaterial } from './materials';
 
 /** What the body needs to know about the ride */
 export interface Pose { pos: THREE.Vector3; quat: THREE.Quaternion; air: boolean; vy: number; carve: number; speed: number; stall: number; barrel: number; spin: number }
@@ -24,10 +25,10 @@ function joint(a: THREE.Vector3, b: THREE.Vector3, l1: number, l2: number, pole:
 class Spring { v = 0; constructor(public x: number, private f: number, private z: number) {} to(target: number, dt: number) { const w = this.f * 6.283, n = Math.ceil(dt / 0.012); for (let i = 0; i < n; i++) { const h = dt / n; this.v += (w * w * (target - this.x) - 2 * this.z * w * this.v) * h; this.x += this.v * h; } return this.x; } }
 
 function boardGeometry() {
-  const nz = 40, nx = 10, L = 1.02, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const nz = 72, nx = 14, L = 1.02, pos: number[] = [], uv: number[] = [], idx: number[] = [];
   for (const top of [1, -1]) for (let j = 0; j <= nz; j++) {
-    const t = j / nz, z = L - t * 2 * L; // tail at +z, nose at -z
-    const w = 0.265 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(0.07 + t * 0.93, 0.82))), 0.55) * (t > 0.995 ? 0.15 : 1);
+    const t = 0.5 - 0.5 * Math.cos(Math.PI * (j / nz)), z = L - t * 2 * L; // tail at +z, nose at -z
+    const w = 0.265 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(0.07 + t * 0.93, 0.82))), 0.55) * Math.sqrt(1 - Math.max(0, 1 - t / 0.035) ** 2);
     const rock = 0.26 * Math.pow(Math.max(0, t - 0.5) * 2, 2.6) + 0.05 * Math.pow(Math.max(0, 0.3 - t) / 0.3, 2);
     for (let i = 0; i <= nx; i++) {
       const s = (i / nx) * 2 - 1, th = 0.036 * Math.sqrt(Math.max(0, 1 - s * s * s * s));
@@ -44,42 +45,21 @@ function boardGeometry() {
   return g;
 }
 function paintBoard(cv: HTMLCanvasElement, [a, b, c]: [string, string, string]) {
-  const x = cv.getContext('2d')!; const w = cv.width, h = cv.height / 2;
+  const x = cv.getContext('2d')!; const w = cv.width, h = cv.height / 2, r = (i: number) => { const v = Math.sin(i * 78.23) * 43758.5; return v - Math.floor(v); };
   for (const o of [0, h]) { // canvas is flipped: first half is the underside
     x.save(); x.beginPath(); x.rect(0, o, w, h); x.clip(); x.translate(0, o);
     x.fillStyle = a; x.fillRect(0, 0, w, h);
-    x.fillStyle = b; x.beginPath(); x.moveTo(0, h * 0.1); x.lineTo(w, h * 0.34); x.lineTo(w, h * 0.5); x.lineTo(0, h * 0.26); x.fill();
-    x.fillStyle = c; x.beginPath(); x.moveTo(0, h * 0.31); x.lineTo(w, h * 0.55); x.lineTo(w, h * 0.6); x.lineTo(0, h * 0.36); x.fill();
-    x.fillStyle = b; x.fillRect(0, h * 0.86, w, h * 0.14); x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(w / 2 - 1.5, 0, 3, h);
-    if (o > 0) { x.fillStyle = 'rgba(15,18,24,.85)'; x.fillRect(w * 0.2, h * 0.74, w * 0.6, h * 0.1); }
+    const band = (y: number, d: number, col: string) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, h * y); x.quadraticCurveTo(w * 0.5, h * (y + 0.05), w, h * (y + 0.2)); x.lineTo(w, h * (y + 0.2 + d)); x.quadraticCurveTo(w * 0.5, h * (y + 0.05 + d), 0, h * (y + d)); x.fill(); };
+    band(0.08, 0.13, b); band(0.225, 0.008, b); band(0.245, 0.03, c); x.fillStyle = b; x.fillRect(0, h * 0.93, w, h * 0.07); x.fillStyle = c; x.fillRect(0, h * 0.922, w, h * 0.004);
+    x.fillStyle = 'rgba(74,52,30,.55)'; x.fillRect(w / 2 - 1.5, 0, 3, h); // wooden stringer
+    if (o > 0) {
+      for (let i = 0; i < 900; i++) { const y = h * (0.3 + 0.42 * r(i)), s = 2 + 5 * r(i + 0.3); x.fillStyle = `rgba(${r(i + 0.7) > 0.5 ? '255,255,252' : '150,146,132'},${0.05 + 0.1 * r(i + 0.5)})`; x.beginPath(); x.ellipse(w * (0.12 + 0.76 * r(i + 0.1)), y, s, s * 0.7, 0, 0, 7); x.fill(); } // wax
+      for (let k = 0; k < 3; k++) { const px = w * (0.17 + 0.225 * k), pw = w * 0.21; x.fillStyle = '#15181d'; x.beginPath(); x.roundRect(px, h * 0.775, pw, h * 0.135, 8); x.fill(); for (let y = 0; y < 26; y++) { x.fillStyle = y % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.45)'; x.fillRect(px + 5, h * (0.779 + y * 0.0049), pw - 10, 3); } x.fillStyle = 'rgba(255,255,255,.07)'; for (let d = 1; d < 9; d++) x.fillRect(px + (pw * d) / 9, h * 0.779, 1.5, h * 0.127); } // three-piece traction pad
+    }
     x.restore();
   }
 }
-
-/** Rubber wetsuit: panels, seams and piping are drawn from the neutral-pose position so they stay crisp and move with the body */
-function suitMaterial(suit: THREE.Color, trim: THREE.Color) {
-  const m = new THREE.MeshPhysicalMaterial({ roughness: 0.58, clearcoat: 0.38, clearcoatRoughness: 0.32 });
-  m.onBeforeCompile = s => {
-    s.uniforms.uSuit = { value: suit }; s.uniforms.uTrim = { value: trim };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vRest; uniform vec3 uSuit, uTrim;
-float edge(float d){ float w = fwidth(d)+.0004; return smoothstep(-w,w,d); }
-float seam(float d){ float w = fwidth(d)*.7+.0016; return 1.-smoothstep(w*.6,w*1.5,abs(d)); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-  vec3 p = vRest; float az = abs(p.z), arm = dot(vec2(1.255-p.y, az-.175),vec2(.7071)), leg = .83-p.y;
-  bool isArm = az>.2 && arm>.0 && p.y>.8; float line = 0.; vec3 c = uSuit;
-  if(isArm){ float across = p.x; float st = edge(.012-abs(across+.004))*edge(arm-.05)*edge(.5-arm)*step(p.y+az,2.); 
-    float up = dot(vec2(p.y-1.255, az-.175),vec2(.7071)); c = mix(c, uTrim, edge(up-.006)*edge(.017-abs(p.x))*edge(.49-arm)); c = mix(c, uTrim, edge(arm-.548)); line += seam(arm-.3)*.6+seam(arm-.546); line += seam(p.x+.03)*edge(-up); }
-  else if(p.y<.80){ float mid = az-(.085+leg*.175); c = mix(c, uTrim, edge(mid-.012)*edge(.016-abs(p.x+.002-leg*.03))*edge(.80-leg)); c = mix(c, uSuit*1.7+.02, edge(.074-abs(leg-.45))*edge(p.x-.012)); c = mix(c, uTrim, edge(leg-.835)); line += seam(abs(leg-.45)-.074)*edge(p.x-.012)+seam(leg-.833)+seam(p.x+.028)*edge(leg-.08); }
-  else { float yoke = p.y-(1.185+az*.42+p.x*.25); c = mix(c, uTrim, edge(yoke)*edge(1.352-p.y)); c = mix(c, uTrim, edge(.011-abs(az-.118-.10*pow(abs(p.y-1.02)*2.6,2.)))*edge(1.17-p.y)*edge(p.y-.84)); line += seam(yoke)+seam(p.y-1.352)+seam(p.y-.985-.12*p.x)*.8; line += step(p.x,0.)*seam(p.z)*edge(p.y-.98)*1.2; }
-  diffuseColor.rgb = mix(c, c*.18, clamp(line,0.,1.));`)
-      .replace('#include <opaque_fragment>', `float rim = pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.); outgoingLight += rim*vec3(.10,.17,.24);
-#include <opaque_fragment>`);
-  };
-  return m;
-}
-const TAIL = 7, RING = 7;
+const TAIL = 9, RING = 5, LOCKS = 9, CORD = 18;
 
 /** Sculpted, skinned surfer. Feet are glued to the board, limbs are solved with IK and the body's weight rides on springs. */
 export class Surfer {
@@ -87,36 +67,38 @@ export class Surfer {
   private pivot = new THREE.Group(); private rig = new THREE.Group();
   private suitC = new THREE.Color(); private trimC = new THREE.Color();
   private trim = new THREE.MeshStandardMaterial({ roughness: 0.4 });
-  private skin = new THREE.MeshPhysicalMaterial({ color: '#a9764f', roughness: 0.46, clearcoat: 0.35, clearcoatRoughness: 0.35, sheen: 0.4, sheenColor: new THREE.Color('#d98a68'), sheenRoughness: 0.5 });
-  private hair = new THREE.MeshPhysicalMaterial({ color: '#6b4424', roughness: 0.38, clearcoat: 0.4, clearcoatRoughness: 0.3 });
-  private canvas = Object.assign(document.createElement('canvas'), { width: 128, height: 1024 }); private tex = new THREE.CanvasTexture(this.canvas);
+  private hairC = new THREE.Color('#33211a'); private skin = skinMaterial(false, this.hairC);
+  private canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 2048 }); private tex = new THREE.CanvasTexture(this.canvas);
   private bones = BONES.map(() => new THREE.Bone()); private head = new THREE.Group(); private neck: THREE.Mesh; private hands: THREE.Mesh[]; private feet: THREE.Mesh[];
-  private tail: THREE.Mesh; private tailP = Array.from({ length: TAIL }, () => V()); private tailV = Array.from({ length: TAIL }, () => V());
+  private tail: THREE.Mesh; private cord: THREE.Mesh; private tailP = Array.from({ length: TAIL }, () => V()); private tailV = Array.from({ length: TAIL }, () => V());
   private crouch = new Spring(0.35, 2.6, 0.55); private lean = new Spring(0, 2.4, 0.72); private twist = new Spring(0, 1.8, 0.6);
   private stall = 0; private wu = V(0, 1, 0); private reach = 0; private br = 0; private t = 0; private pitch = 0; private roll = 0;
   private armP = [V(0.2, 1.2, -0.6), V(0.2, 1.2, 0.6)]; private s = Array.from({ length: 8 }, () => V());
 
-  constructor() {
+  /** `detail` below 1 gives phones a lighter mesh */
+  constructor(detail = 1) {
+    const k = 1 / detail;
     this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 8;
-    this.board = new THREE.Mesh(boardGeometry(), new THREE.MeshPhysicalMaterial({ map: this.tex, roughness: 0.34, clearcoat: 0.8, clearcoatRoughness: 0.22, side: THREE.DoubleSide }));
+    this.board = new THREE.Mesh(boardGeometry(), new THREE.MeshPhysicalMaterial({ map: this.tex, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.16 }));
     for (const x of [-0.1, 0, 0.1]) {
       const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(0.05, -0.12, 0.16, -0.17); s.quadraticCurveTo(0.12, -0.06, 0.14, 0);
       const f = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: false }), this.trim);
       f.rotation.y = -Math.PI / 2; f.position.set(x, -0.02, x === 0 ? 0.78 : 0.62); this.board.add(f);
     }
-    const body = new THREE.SkinnedMesh(suitGeometry(0.0125), suitMaterial(this.suitC, this.trimC)); body.frustumCulled = false;
+    const body = new THREE.SkinnedMesh(suitGeometry(0.0105 * k), suitMaterial(this.suitC, this.trimC)); body.frustumCulled = false;
     this.rig.add(...this.bones); this.restPose(); this.pivot.add(this.board, this.rig, body); this.root.add(this.pivot); this.root.updateMatrixWorld(true); body.bind(new THREE.Skeleton(this.bones));
     const mk = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, this.skin); this.rig.add(m); return m; };
-    this.hands = [-1, 1].map(s => mk(handGeometry(s))); this.feet = [-1, 1].map(s => mk(footGeometry(s)));
-    this.head.add(new THREE.Mesh(headGeometry(), this.skin), new THREE.Mesh(hairGeometry(), this.hair)); this.rig.add(this.head); this.neck = mk(new THREE.CylinderGeometry(0.043, 0.052, 1, 20, 1, true).translate(0, 0.5, 0));
-    const white = new THREE.MeshPhysicalMaterial({ color: '#e9e6e0', roughness: 0.2, clearcoat: 1 }), dark = new THREE.MeshPhysicalMaterial({ color: '#1c120c', roughness: 0.15, clearcoat: 1 });
-    for (const s of [-1, 1]) {
-      const e = new THREE.Mesh(new THREE.SphereGeometry(0.0118, 14, 10), white), i = new THREE.Mesh(new THREE.SphereGeometry(0.0078, 12, 10), dark); e.position.set(s * 0.03, 0.0035, -0.0722); i.position.z = -0.0052; e.add(i);
-      const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.0036, 0.022, 3, 6), this.hair); b.position.set(s * 0.032, 0.026, -0.0875); b.rotation.set(0, s * 0.25, Math.PI / 2 - s * 0.14); this.head.add(e, b);
-    }
-    const tg = new THREE.BufferGeometry(), idx: number[] = []; tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TAIL * RING * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    for (let i = 0; i < TAIL - 1; i++) for (let j = 0; j < RING; j++) { const a = i * RING + j, b = i * RING + ((j + 1) % RING); idx.push(a, a + RING, b, b, a + RING, b + RING); }
-    tg.setIndex(idx); this.tail = new THREE.Mesh(tg, new THREE.MeshPhysicalMaterial().copy(this.hair)); (this.tail.material as THREE.Material).side = THREE.DoubleSide; this.tail.frustumCulled = false; this.rig.add(this.tail);
+    this.hands = [-1, 1].map(s => mk(handGeometry(s, 0.0042 * k))); this.feet = [-1, 1].map(s => mk(footGeometry(s, 0.0052 * k)));
+    const cap = hairMaterial(this.hairC, false), eye = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.6, specularIntensity: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.05 });
+    this.head.add(new THREE.Mesh(headGeometry(0.0033 * k), skinMaterial(true, this.hairC)), new THREE.Mesh(hairGeometry(0.0042 * k), cap), new THREE.Mesh(flyaways(), cap)); this.rig.add(this.head); this.neck = mk(new THREE.CylinderGeometry(0.043, 0.05, 1, 24, 6, true).translate(0, 0.5, 0));
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(eyeGeometry(), eye); e.position.set(s * EYE.x, EYE.y, EYE.z); e.rotation.set(-0.06, 0, 0); this.head.add(e); }
+    const tg = new THREE.BufferGeometry(), idx: number[] = [], uv: number[] = []; tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(LOCKS * TAIL * RING * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    for (let l = 0; l < LOCKS; l++) for (let i = 0; i < TAIL; i++) for (let j = 0; j < RING; j++) { uv.push(l * 0.7 + (Math.abs(j - RING / 2) / RING) * 1.1, i / (TAIL - 1)); if (i < TAIL - 1) { const o = l * TAIL * RING, a = o + i * RING + j, b = o + i * RING + ((j + 1) % RING); idx.push(a, a + RING, b, b, a + RING, b + RING); } }
+    tg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); tg.setIndex(idx); this.tail = new THREE.Mesh(tg, hairMaterial(this.hairC, true)); this.tail.frustumCulled = false; this.rig.add(this.tail);
+    // leash: a cuff on the trailing ankle and a cord to the tail of the board
+    const rubber = new THREE.MeshStandardMaterial({ color: '#14171c', roughness: 0.6 }), cg = new THREE.BufferGeometry(), ci: number[] = []; for (let i = 0; i < CORD - 1; i++) for (let j = 0; j < 5; j++) { const a = i * 5 + j, b = i * 5 + ((j + 1) % 5); ci.push(a, b, a + 5, b, b + 5, a + 5); }
+    cg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(CORD * 15), 3).setUsage(THREE.DynamicDrawUsage)); cg.setIndex(ci); this.cord = new THREE.Mesh(cg, rubber); this.cord.frustumCulled = false; this.rig.add(this.cord);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.0425, 0.0415, 0.034, 24), rubber); cuff.position.set(-0.002, 0.018, 0); this.feet[1].add(cuff);
     this.root.scale.setScalar(1.12); this.root.traverse(o => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true; });
   }
   private restPose() {
@@ -162,18 +144,24 @@ export class Surfer {
     this.head.quaternion.slerp(q.setFromEuler(new THREE.Euler(-this.pitch * 0.6 - 0.04, -p.carve * 0.42, lean * 0.3)), ease(5));
     const nape = V(0, -0.055, 0.02).applyQuaternion(this.head.quaternion).add(this.head.position); tmp.copy(chest).addScaledVector(up, 0.005); dir.subVectors(nape, tmp); const nl = dir.length(); frame(this.neck, tmp, dir.clone(), X1); this.neck.scale.y = nl;
     this.hairTail(dt, p);
+    const from = V(-0.035, 0.018, 0.03).applyQuaternion(this.feet[1].quaternion).add(this.feet[1].position), cp = this.cord.geometry.getAttribute('position') as THREE.BufferAttribute, sw = Math.sin(t * 2.1) * 0.02 - p.carve * 0.03, at = (k: number, o: THREE.Vector3) => o.set(from.x * (1 - k) - Math.sin(k * 3.1416) * (0.1 + sw), Math.max(0.047, from.y * (1 - k) ** 2.2 + 0.047 * (1 - (1 - k) ** 2.2)) + (air ? 0.05 : 0) * Math.sin(k * 3.1416), from.z * (1 - k) + 0.86 * k + Math.sin(k * 6.283) * 0.05);
+    for (let i = 0; i < CORD; i++) { const k = i / (CORD - 1); at(k, up); at(Math.min(1, k + 0.02), fwd); at(Math.max(0, k - 0.02), dir); dir.subVectors(fwd, dir).normalize(); bx.set(0, 1, 0).cross(dir).normalize(); by.crossVectors(dir, bx); for (let j = 0; j < 5; j++) { const a = j * 1.2566, c0 = Math.cos(a) * 0.0042, s0 = Math.sin(a) * 0.0042; cp.setXYZ(i * 5 + j, up.x + bx.x * c0 + by.x * s0, up.y + bx.y * c0 + by.y * s0, up.z + bx.z * c0 + by.z * s0); } }
+    cp.needsUpdate = true; this.cord.geometry.computeVertexNormals();
   }
   /** Ponytail: a chain of points dragged by the wind, skinned as a tapering tube */
   private hairTail(dt: number, p: Pose) {
-    const P = this.tailP, A = V(0, 0.026, 0.135).applyQuaternion(this.head.quaternion).add(this.head.position), h = Math.min(dt, 0.033), pos = this.tail.geometry.getAttribute('position') as THREE.BufferAttribute, L = 0.042;
+    const P = this.tailP, A = V(0, 0.03, 0.128).applyQuaternion(this.head.quaternion).add(this.head.position), h = Math.min(dt, 0.033), pos = this.tail.geometry.getAttribute('position') as THREE.BufferAttribute, L = 0.034;
     P[0].copy(A); const back = V(0, 0, 1).applyQuaternion(this.head.quaternion), wind = p.speed * 0.62;
     for (let i = 1; i < TAIL; i++) {
       const v = this.tailV[i], old = P[i].clone(); v.z += (wind - 9 * this.wu.z) * h; v.y += (-9 * this.wu.y - p.vy * 0.3 + Math.sin(this.t * 13 - i * 0.9) * 7) * h; v.x += (-9 * this.wu.x - p.carve * 5 + Math.sin(this.t * 9.5 - i * 0.8) * 5) * h; v.multiplyScalar(Math.exp(-h * 5)); P[i].addScaledVector(v, h);
       if (i === 1) P[i].lerp(dir.copy(A).addScaledVector(back, L), 0.4); dir.subVectors(P[i], P[i - 1]); if (dir.lengthSq() < 1e-9) dir.copy(back); P[i].copy(P[i - 1]).add(dir.setLength(L)); if (h > 0) v.subVectors(P[i], old).divideScalar(h).clampLength(0, 6);
     }
     for (let i = 0; i < TAIL; i++) {
-      dir.subVectors(P[Math.min(TAIL - 1, i + 1)], P[Math.max(0, i - 1)]).normalize(); bx.set(0, 1, 0).cross(dir).normalize(); by.crossVectors(dir, bx); const r = 0.003 + 0.0235 * Math.pow(Math.sin(Math.PI * (0.24 + (0.74 * i) / (TAIL - 1))), 0.9);
-      for (let j = 0; j < RING; j++) { const a = (j / RING) * 6.283, x = Math.cos(a) * r * 1.15, y = Math.sin(a) * r; pos.setXYZ(i * RING + j, P[i].x + bx.x * x + by.x * y, P[i].y + bx.y * x + by.y * y, P[i].z + bx.z * x + by.z * y); }
+      dir.subVectors(P[Math.min(TAIL - 1, i + 1)], P[Math.max(0, i - 1)]).normalize(); bx.set(0, 1, 0).cross(dir).normalize(); by.crossVectors(dir, bx); const k = i / (TAIL - 1), spread = 0.006 + 0.012 * Math.sin(Math.min(1, k * 1.5) * 1.57) + 0.012 * k * k;
+      for (let l = 0; l < LOCKS; l++) { // each lock wanders and ends at its own length
+        const la = l * 2.4 + k * 1.3, lr = l ? spread * (0.55 + 0.45 * Math.sin(l * 5.3) ** 2) : 0, end = 1 - 0.22 * Math.abs(Math.sin(l * 3.7)), r = 0.0092 * Math.sqrt(Math.max(0.004, 1 - (k / end) ** 2.4)) * (0.75 + 0.25 * Math.min(1, k * 5)), ox = Math.cos(la) * lr, oy = Math.sin(la) * lr, cx = P[i].x + bx.x * ox + by.x * oy, cy = P[i].y + bx.y * ox + by.y * oy, cz = P[i].z + bx.z * ox + by.z * oy;
+        for (let j = 0; j < RING; j++) { const a = (j / RING) * 6.283, x = Math.cos(a) * r, y = Math.sin(a) * r; pos.setXYZ((l * TAIL + i) * RING + j, cx + bx.x * x + by.x * y, cy + bx.y * x + by.y * y, cz + bx.z * x + by.z * y); }
+      }
     }
     pos.needsUpdate = true; this.tail.geometry.computeVertexNormals();
   }
