@@ -1,0 +1,14 @@
+/** Player-facing text that is not tied to one screen. */
+export const TIPS = [
+  'Flicks chained in rhythm build flow, and flow is speed.', 'A perfect dodge opens a counter window that ignores guard.', 'Dive to gain speed, then turn it into a climb behind your target.', 'Flick away right after touching a wall to kick off it.', 'An evade costs energy. If you boost everywhere, you cannot dodge anywhere.',
+  'Interrupt an ultimate during its wind-up and it is wasted.', 'Guards stop most hits but break under heavy pressure.', 'Two attacks meeting head on start a clash. Press attack as the rings meet.', 'A stagger into a wall hurts more than the hit that caused it.', 'Low-health opponents can be finished up close. It takes a moment, so clear their friends first.', 'Reflected projectiles belong to you.', 'In Zone Control, holding all three zones scores more than twice as fast as two.',
+];
+export const HOW: Record<string, string[]> = { elim: ['Every fall costs your team one of 14 reinforcements.', 'At zero, the fallen stay down.', 'Stick together: assists and saves count toward your rating.'], zone: ['Fly into a zone to capture it. More allies capture faster.', 'A zone with both teams inside is contested and scores nothing.', 'All three zones together score the fastest.'], core: ['Hit the enemy core and protect your own.', 'The core shoots back at anyone who lingers nearby.', 'Respawns get slower as the match goes on.'], duel: ['One against one, best of three.', 'No pickups and no arena events.', 'If the clock runs out, more health wins the round.'], ffa: ['Everyone is a target.', 'First to 10 eliminations wins.', 'Weakened opponents attract attention, and so do you.'], boss: ['You and three AI wingmates against one enormous problem.', 'Four shared revives.', 'Fill the yellow gauge to break the boss and open it up.'], training: [] };
+export const DIFF: Record<string, string> = { easy: 'Slow reactions, forgiving damage', normal: 'A fair fight', hard: 'Dodges, combos and teamwork', expert: 'Fast, coordinated and ruthless' };
+export const GUARDS: Record<string, string> = { parry: 'Timed parry', phase: 'Phase out', bulwark: 'Shield wall', recoil: 'Recoil dash', static: 'Static field', riposte: 'Riposte', mirror: 'Mirror', ward: 'Ward' };
+export const CREDITS: [string, string[]][] = [
+  ['Game', ['Skybreak: Zero Gravity is an original game. Its fighters, arenas, bosses, sculpts, animation, music and sound were made for it.']],
+  ['Sound and music', ['Every effect, voice reaction and song is synthesised live in your browser. No recordings are used.']],
+  ['Characters', ['All fighters and bosses are sculpted in code and baked to meshes by tools included with the source.']],
+  ['Open source', ['three.js, MIT licence', 'Saira typeface by Omnibus-Type, SIL Open Font Licence 1.1', 'ws, MIT licence', 'node-postgres, MIT licence', 'Vite, Vitest, tsx, esbuild and TypeScript for building and testing']],
+];

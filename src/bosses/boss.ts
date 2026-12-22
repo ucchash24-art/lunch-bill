@@ -13,13 +13,13 @@ import { finish } from '../game/modes';
 export type BossId = 'colossus' | 'wyrm' | 'emperor' | 'archon';
 export interface BossInfo { id: BossId; name: string; epithet: string; arena: string; hp: number; desc: string; tips: string[]; phases: number[] }
 export const BOSSES: Record<BossId, BossInfo> = {
-  colossus: { id: 'colossus', name: 'THE COLOSSUS', epithet: 'Siege engine of a war nobody won', arena: 'foundry', hp: 13500, phases: [0.66, 0.33],
+  colossus: { id: 'colossus', name: 'The Colossus', epithet: 'Siege engine of a war nobody won', arena: 'foundry', hp: 13500, phases: [0.66, 0.33],
     desc: 'A mechanical titan the size of a tower block. Slow, armoured, and very thorough.', tips: ['Destroy both shoulder reactors to crack the chest open.', 'Its slam can be parried.', 'Evade through the shockwave ring, not away from it.'] },
-  wyrm: { id: 'wyrm', name: 'VOID WYRM', epithet: 'It swallowed the sky once already', arena: 'ruins', hp: 12000, phases: [0.66, 0.33],
+  wyrm: { id: 'wyrm', name: 'Void Wyrm', epithet: 'It swallowed the sky once already', arena: 'ruins', hp: 12000, phases: [0.66, 0.33],
     desc: 'A serpent that swims between places. Portals open where it means to be.', tips: ['A portal means it is about to arrive there.', 'Dodge the lunge at the last moment to stun it.', 'Break the glowing glands to thin out its volleys.'] },
-  emperor: { id: 'emperor', name: 'STORM EMPEROR', epithet: 'The weather has a name, and a grudge', arena: 'storm', hp: 11500, phases: [0.66, 0.33],
+  emperor: { id: 'emperor', name: 'Storm Emperor', epithet: 'The weather has a name, and a grudge', arena: 'storm', hp: 11500, phases: [0.66, 0.33],
     desc: 'Rules lightning, wind and distance. Hides behind three storm wards.', tips: ['Destroy the orbiting wards, or reflect a spear, to drop his shield.', 'Hide behind solid cover when the gale starts.', 'Keep moving: lightning strikes where you were heading.'] },
-  archon: { id: 'archon', name: 'THE ARCHON', epithet: 'It has watched every match you ever played', arena: 'orbital', hp: 16500, phases: [0.75, 0.5, 0.25],
+  archon: { id: 'archon', name: 'The Archon', epithet: 'It has watched every match you ever played', arena: 'orbital', hp: 16500, phases: [0.75, 0.5, 0.25],
     desc: 'The first Runner, or what is left. It learns.', tips: ['It hardens against whatever hurts it most. Vary your damage.', 'Its timing changes when you dodge well. Watch, do not memorise.', 'Every phase borrows from another boss.'] },
 };
 export const BOSS_IDS: BossId[] = ['colossus', 'wyrm', 'emperor', 'archon'];

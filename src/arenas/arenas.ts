@@ -40,7 +40,7 @@ const megacity = (): ArenaDef => {
   k.two('torus', v3(0, 48, 62), v3(13, 1.5), 'gate').two('box', v3(18, 78, -36), v3(9, 5, 1), 'holo', 0.5);
   k.two('box', v3(-24, 18, 22), v3(8, 2, 8), 'pad', 0.4);
   return { id: 'megacity', name: 'Neon Megacity', place: 'Kōri-9, upper stack', desc: 'Tight streets, sky-bridges and a transit tunnel straight through the middle. Break line of sight constantly.',
-    event: { id: 'overcharge', name: 'GRID OVERCHARGE', text: 'Energy regenerates twice as fast' }, bounds: { r: 128, y0: 6, y1: 112 }, field: new CollisionField(k.solids),
+    event: { id: 'overcharge', name: 'Grid overcharge', text: 'Energy regenerates twice as fast' }, bounds: { r: 128, y0: 6, y1: 112 }, field: new CollisionField(k.solids),
     spawns: spawnsAt(112, 44), zones: [v3(0, 74, 0), v3(56, 60, -40), v3(-56, 60, 40)], cores: [v3(0, 48, 96), v3(0, 48, -96)],
     pickups: [{ kind: 'heal', pos: v3(0, 26, 0) }, { kind: 'energy', pos: v3(48, 20, 0) }, { kind: 'energy', pos: v3(-48, 20, 0) }, { kind: 'heal', pos: v3(0, 96, 40) }, { kind: 'heal', pos: v3(0, 96, -40) }], hot: [] };
 };
@@ -53,7 +53,7 @@ const isles = (): ArenaDef => {
   k.two('torus', v3(40, 52, 58), v3(11, 2.4), 'rockarch', -0.8).two('cyl', v3(-18, 60, 34), v3(2.6, 20), 'spire').two('cyl', v3(78, 62, 0), v3(3, 16), 'spire');
   k.two('box', v3(36, 45, 12), v3(16, 0.9, 2.2), 'ropebridge', 0.42);
   return { id: 'isles', name: 'Floating Sky Islands', place: 'The Verdance, 9,000m', desc: 'Wide-open sky between drifting islands. Dive under a shelf to vanish, and ride the updrafts back up.',
-    event: { id: 'updraft', name: 'UPDRAFT', text: 'Wind columns launch you skyward' }, bounds: { r: 132, y0: 4, y1: 116 }, field: new CollisionField(k.solids),
+    event: { id: 'updraft', name: 'Updraft', text: 'Wind columns launch you skyward' }, bounds: { r: 132, y0: 4, y1: 116 }, field: new CollisionField(k.solids),
     spawns: spawnsAt(114, 50), zones: [v3(0, 60, 0), v3(58, 64, 28), v3(-58, 64, -28)], cores: [v3(0, 56, 100), v3(0, 56, -100)],
     pickups: [{ kind: 'heal', pos: v3(0, 12, 0) }, { kind: 'energy', pos: v3(40, 52, 58) }, { kind: 'energy', pos: v3(-40, 52, -58) }, { kind: 'heal', pos: v3(-88, 20, 22) }, { kind: 'heal', pos: v3(88, 20, -22) }],
     hot: [v3(30, 0, -34), v3(-30, 0, 34), v3(80, 0, 40), v3(-80, 0, -40)] };
@@ -68,7 +68,7 @@ const orbital = (): ArenaDef => {
   k.two('cyl', v3(28, 20, -58), v3(6, 11), 'tank').two('cyl', v3(-70, 92, 30), v3(5, 9), 'tank').two('ell', v3(56, 14, 74), v3(12, 9, 10), 'asteroid').two('ell', v3(-92, 62, 62), v3(9, 8, 11), 'asteroid');
   k.two('torus', v3(0, 26, 92), v3(11, 1.4), 'gate');
   return { id: 'orbital', name: 'Abandoned Orbital Station', place: 'Halcyon Station, decommissioned', desc: 'A dead station turning in silence. Loop the great ring, thread the modules and use the hub as cover.',
-    event: { id: 'zerog', name: 'THRUSTER MISFIRE', text: 'Everyone flies 25% faster' }, bounds: { r: 130, y0: 4, y1: 114 }, field: new CollisionField(k.solids),
+    event: { id: 'zerog', name: 'Thruster misfire', text: 'Everyone flies 25% faster' }, bounds: { r: 130, y0: 4, y1: 114 }, field: new CollisionField(k.solids),
     spawns: spawnsAt(112, 58), zones: [v3(0, 94, 0), v3(46, 40, -20), v3(-46, 40, 20)], cores: [v3(0, 62, 102), v3(0, 62, -102)],
     pickups: [{ kind: 'heal', pos: v3(48, 86, 46) }, { kind: 'heal', pos: v3(-48, 86, -46) }, { kind: 'energy', pos: v3(-44, 28, 40) }, { kind: 'energy', pos: v3(44, 28, -40) }, { kind: 'energy', pos: v3(0, 18, 0) }], hot: [] };
 };
@@ -81,7 +81,7 @@ const foundry = (): ArenaDef => {
   k.two('box', v3(40, 56, 8), v3(24, 1.2, 3.4), 'gantry', 0.5).two('box', v3(-22, 42, 74), v3(4, 1.2, 26), 'gantry', 0.6).two('box', v3(74, 38, 26), v3(3.4, 1.2, 22), 'gantry', 0.3);
   k.two('box', v3(28, 84, 40), v3(8, 4, 4), 'container', 0.4).two('box', v3(-54, 90, 34), v3(8, 4, 4), 'container', -0.6).two('box', v3(100, 66, 44), v3(8, 8, 8), 'machine', 0.2);
   return { id: 'foundry', name: 'Cyberpunk Industrial Complex', place: 'Ferrum Works, night shift', desc: 'Chimneys, crawl-pipes and furnaces. The pipes are shortcuts. The vents are not.',
-    event: { id: 'vents', name: 'VENT PURGE', text: 'Avoid the marked furnace vents' }, bounds: { r: 128, y0: 5, y1: 112 }, field: new CollisionField(k.solids),
+    event: { id: 'vents', name: 'Vent purge', text: 'Avoid the marked furnace vents' }, bounds: { r: 128, y0: 5, y1: 112 }, field: new CollisionField(k.solids),
     spawns: spawnsAt(114, 50), zones: [v3(0, 80, 0), v3(58, 50, -48), v3(-58, 50, 48)], cores: [v3(0, 52, 100), v3(0, 52, -100)],
     pickups: [{ kind: 'heal', pos: v3(34, 22, 58) }, { kind: 'heal', pos: v3(-34, 22, -58) }, { kind: 'energy', pos: v3(-66, 58, 12) }, { kind: 'energy', pos: v3(66, 58, -12) }, { kind: 'energy', pos: v3(0, 98, 0) }],
     hot: [v3(30, 30, -26), v3(-30, 30, 26), v3(66, 24, 0), v3(-66, 24, 0), v3(0, 34, 46), v3(0, 34, -46)] };
@@ -95,7 +95,7 @@ const ruins = (): ArenaDef => {
   k.two('box', v3(-58, 74, 56), v3(9, 7, 9), 'rubble', 0.7, 0.3).two('box', v3(-92, 40, 10), v3(8, 18, 5), 'monolith', 0.3, 0.12).two('box', v3(22, 88, 84), v3(7, 6, 7), 'rubble', 0.2, 0.5).two('ell', v3(-30, 18, 84), v3(17, 9, 15), 'isle').two('ell', v3(96, 18, -6), v3(14, 9, 14), 'isle');
   k.two('tube', v3(-20, 62, 88), v3(9, 1.6, 12), 'aqueduct', 0.4);
   return { id: 'ruins', name: 'Ancient Floating Ruins', place: 'Ossuary of the First Flyers', desc: 'Colonnades and broken halls circling a relic nobody remembers building. Fight for its blessing.',
-    event: { id: 'relic', name: 'RELIC AWAKENS', text: 'A healing relic appears at the centre' }, bounds: { r: 128, y0: 5, y1: 112 }, field: new CollisionField(k.solids),
+    event: { id: 'relic', name: 'The relic wakes', text: 'A healing relic appears at the centre' }, bounds: { r: 128, y0: 5, y1: 112 }, field: new CollisionField(k.solids),
     spawns: spawnsAt(114, 52), zones: [v3(0, 58, 0), v3(63, 50, 45), v3(-63, 50, -45)], cores: [v3(0, 48, 102), v3(0, 48, -102)],
     pickups: [{ kind: 'heal', pos: v3(63, 50, 45) }, { kind: 'heal', pos: v3(-63, 50, -45) }, { kind: 'energy', pos: v3(-20, 62, 88) }, { kind: 'energy', pos: v3(20, 62, -88) }, { kind: 'energy', pos: v3(0, 92, 0) }], hot: [v3(0, 58, 0)] };
 };
@@ -107,7 +107,7 @@ const storm = (): ArenaDef => {
   k.two('box', v3(43, 40, 50), v3(3, 10, 22), 'rampart', -0.58).two('box', v3(74, 46, 28), v3(20, 1.6, 4), 'causeway', 0.1).two('box', v3(-36, 58, 78), v3(3.6, 1.6, 24), 'causeway', 0.6);
   k.two('box', v3(-84, 78, 12), v3(2, 13, 2), 'rod', 0.4).two('box', v3(14, 88, 60), v3(2, 13, 2), 'rod').two('torus', v3(0, 30, 74), v3(12, 2), 'gate').two('box', v3(-78, 26, 34), v3(12, 2, 10), 'pad', 0.5);
   return { id: 'storm', name: 'Stormfront Citadel', place: 'The Anvil, permanent cyclone', desc: 'A fortress that lives inside its own weather. Watch the sky: it aims.',
-    event: { id: 'lightning', name: 'LIGHTNING FRONT', text: 'Strikes are marked one second early' }, bounds: { r: 130, y0: 5, y1: 114 }, field: new CollisionField(k.solids),
+    event: { id: 'lightning', name: 'Lightning front', text: 'Strikes are marked one second early' }, bounds: { r: 130, y0: 5, y1: 114 }, field: new CollisionField(k.solids),
     spawns: spawnsAt(116, 54), zones: [v3(0, 100, 0), v3(66, 62, -10), v3(-66, 62, 10)], cores: [v3(0, 56, 102), v3(0, 56, -102)],
     pickups: [{ kind: 'heal', pos: v3(0, 30, 74) }, { kind: 'heal', pos: v3(0, 30, -74) }, { kind: 'energy', pos: v3(-78, 38, 34) }, { kind: 'energy', pos: v3(78, 38, -34) }, { kind: 'energy', pos: v3(0, 104, 0) }], hot: [] };
 };

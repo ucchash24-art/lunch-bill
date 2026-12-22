@@ -7,13 +7,13 @@ import type { World } from './world';
 export type ModeId = 'elim' | 'zone' | 'core' | 'duel' | 'ffa' | 'boss' | 'training';
 export interface ModeInfo { id: ModeId; name: string; short: string; players: string; time: number; goal: number; desc: string; win: string; teams: boolean; size: number }
 export const MODES: Record<ModeId, ModeInfo> = {
-  elim: { id: 'elim', name: 'Team Elimination', short: 'ELIMINATION', players: '4v4', time: 240, goal: 14, desc: 'Each team shares 14 reinforcements. Drain theirs, then hunt down whoever is left.', win: 'Eliminate every enemy, or have more reinforcements when time expires.', teams: true, size: 8 },
-  zone: { id: 'zone', name: 'Zone Control', short: 'ZONES', players: '4v4', time: 270, goal: 100, desc: 'Three floating zones. Hold them to score; hold all three to score double.', win: 'First to 100 points.', teams: true, size: 8 },
-  core: { id: 'core', name: 'Core Assault', short: 'CORE', players: '4v4', time: 300, goal: 24000, desc: 'Break the enemy core while keeping yours alive. Cores fight back when undefended attackers linger.', win: 'Destroy the core, or deal more core damage.', teams: true, size: 8 },
-  duel: { id: 'duel', name: 'Solo Duel', short: 'DUEL', players: '1v1', time: 80, goal: 2, desc: 'One opponent, no respawns, best of three.', win: 'Win two rounds.', teams: true, size: 2 },
-  ffa: { id: 'ffa', name: 'Free-for-All', short: 'FREE-FOR-ALL', players: '8 solo', time: 240, goal: 10, desc: 'Eight Runners, zero friends.', win: 'First to 10 eliminations.', teams: false, size: 8 },
-  boss: { id: 'boss', name: 'Boss Challenge', short: 'BOSS', players: '1-4 co-op', time: 420, goal: 1, desc: 'A giant with patterns to learn. Perfect dodges and parries break its guard.', win: 'Bring it down before the team runs out of revives.', teams: true, size: 4 },
-  training: { id: 'training', name: 'Training Arena', short: 'TRAINING', players: 'Solo', time: 0, goal: 0, desc: 'Learn movement, test abilities and spar at your own pace.', win: '', teams: true, size: 2 },
+  elim: { id: 'elim', name: 'Team Elimination', short: 'Elimination', players: '4v4', time: 240, goal: 14, desc: 'Each team shares 14 reinforcements. Drain theirs, then hunt down whoever is left.', win: 'Eliminate every enemy, or have more reinforcements when time expires.', teams: true, size: 8 },
+  zone: { id: 'zone', name: 'Zone Control', short: 'Zones', players: '4v4', time: 270, goal: 100, desc: 'Three floating zones. Hold them to score; hold all three to score double.', win: 'First to 100 points.', teams: true, size: 8 },
+  core: { id: 'core', name: 'Core Assault', short: 'Core', players: '4v4', time: 300, goal: 24000, desc: 'Break the enemy core while keeping yours alive. Cores fight back when undefended attackers linger.', win: 'Destroy the core, or deal more core damage.', teams: true, size: 8 },
+  duel: { id: 'duel', name: 'Solo Duel', short: 'Duel', players: '1v1', time: 80, goal: 2, desc: 'One opponent, no respawns, best of three.', win: 'Win two rounds.', teams: true, size: 2 },
+  ffa: { id: 'ffa', name: 'Free-for-All', short: 'Free-for-all', players: '8 solo', time: 240, goal: 10, desc: 'Eight Runners, zero friends.', win: 'First to 10 eliminations.', teams: false, size: 8 },
+  boss: { id: 'boss', name: 'Boss Challenge', short: 'Boss', players: '1-4 co-op', time: 420, goal: 1, desc: 'A giant with patterns to learn. Perfect dodges and parries break its guard.', win: 'Bring it down before the team runs out of revives.', teams: true, size: 4 },
+  training: { id: 'training', name: 'Training Arena', short: 'Training', players: 'Solo', time: 0, goal: 0, desc: 'Learn movement, test abilities and spar at your own pace.', win: '', teams: true, size: 2 },
 };
 export const MODE_IDS: ModeId[] = ['elim', 'zone', 'core', 'duel', 'ffa', 'boss', 'training'];
 

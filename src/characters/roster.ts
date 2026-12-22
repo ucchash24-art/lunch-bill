@@ -32,7 +32,7 @@ const M = (wind: number, dmg: number, kb: number, stag: number, rec = 0.2): Mele
 
 export const FIGHTERS: Fighter[] = [
   {
-    id: 'kairo', name: 'Kairo Vance', callsign: 'COMET', role: 'Striker', tagline: 'Hit first. Hit again. Ask later.',
+    id: 'kairo', name: 'Kairo Vance', callsign: 'Comet', role: 'Striker', tagline: 'Hit first. Hit again. Ask later.',
     bio: 'A courier who outran three corporate blockades on a stolen flight core. Kairo treats every fight as a delivery: straight line, full speed, no returns.',
     passive: { name: 'Terminal Velocity', desc: 'Melee damage rises with airspeed, up to +25% at full dive.' },
     hp: 1080, speed: 1.04, turn: 1.0, evadeCost: 1, boost: 1.04, standoff: 5, res: { kinetic: 0.95, energy: 1, pierce: 1 },
@@ -47,7 +47,7 @@ export const FIGHTERS: Fighter[] = [
     colors: { pri: 0xe8472b, sec: 0x2a2f3d, acc: 0xffb038, skin: 0xb9794f, hair: 0x1b1618 }, unlockLevel: 1, voice: { pitch: 150, formant: 1 },
   },
   {
-    id: 'nyx', name: 'Nyx Calloway', callsign: 'MIRAGE', role: 'Phantom', tagline: 'You are fighting where I was.',
+    id: 'nyx', name: 'Nyx Calloway', callsign: 'Mirage', role: 'Phantom', tagline: 'You are fighting where I was.',
     bio: 'Test pilot for a phase drive that was never meant to carry a person. It still flickers, and so does she.',
     passive: { name: 'Slipstream', desc: 'Evades cost 40% less energy and the perfect-dodge window is wider.' },
     hp: 860, speed: 1.12, turn: 1.18, evadeCost: 0.6, boost: 1.05, standoff: 6, res: { kinetic: 1.05, energy: 1, pierce: 1 },
@@ -62,7 +62,7 @@ export const FIGHTERS: Fighter[] = [
     colors: { pri: 0x5b3fd6, sec: 0x15131f, acc: 0x7df0ff, skin: 0xe6c3ad, hair: 0xdfe6ff }, unlockLevel: 1, voice: { pitch: 255, formant: 1.2 },
   },
   {
-    id: 'bastion', name: 'Brann Okoro', callsign: 'BASTION', role: 'Guardian', tagline: 'Go around me. I dare you.',
+    id: 'bastion', name: 'Brann Okoro', callsign: 'Bastion', role: 'Guardian', tagline: 'Go around me. I dare you.',
     bio: 'Former hull-breach engineer who once held a station airlock shut for eleven hours. The suit is the airlock door.',
     passive: { name: 'Hull Plating', desc: 'Kinetic damage taken is reduced 10%, and light hits cannot stagger him twice in a row.' },
     hp: 1130, speed: 0.92, turn: 0.86, evadeCost: 1.15, boost: 0.98, standoff: 5, res: { kinetic: 0.9, energy: 1, pierce: 1.1 },
@@ -77,7 +77,7 @@ export const FIGHTERS: Fighter[] = [
     colors: { pri: 0x3f6f8f, sec: 0x23282e, acc: 0xffd166, skin: 0x5a3a28, hair: 0x0f0d0c }, unlockLevel: 1, voice: { pitch: 95, formant: 0.82 },
   },
   {
-    id: 'solenne', name: 'Solenne Arclight', callsign: 'DAYBREAK', role: 'Ranger', tagline: 'I counted your turns. You favour left.',
+    id: 'solenne', name: 'Solenne Arclight', callsign: 'Daybreak', role: 'Ranger', tagline: 'I counted your turns. You favour left.',
     bio: 'Orbital survey sniper who mapped storms by shooting lightning rods into them. Patience is her entire personality.',
     passive: { name: 'Long Sight', desc: 'Projectile damage rises with distance, up to +25% at 70m.' },
     hp: 1060, speed: 1.06, turn: 1.06, evadeCost: 0.9, boost: 1, standoff: 38, res: { kinetic: 1.08, energy: 0.95, pierce: 1 },
@@ -92,7 +92,7 @@ export const FIGHTERS: Fighter[] = [
     colors: { pri: 0xf2e6cf, sec: 0x6b4a2f, acc: 0xffa62b, skin: 0xd9a47e, hair: 0xc4562a }, unlockLevel: 1, voice: { pitch: 215, formant: 1.12 },
   },
   {
-    id: 'tesk', name: 'Tesk Ohmura', callsign: 'STATIC', role: 'Disruptor', tagline: 'Nice combo. Shame if it stopped.',
+    id: 'tesk', name: 'Tesk Ohmura', callsign: 'Static', role: 'Disruptor', tagline: 'Nice combo. Shame if it stopped.',
     bio: 'Grid saboteur who wears a decommissioned substation. Hums constantly. Will not say whether it is on purpose.',
     passive: { name: 'Short Circuit', desc: 'Every third basic hit drains 12 energy from the target.' },
     hp: 1000, speed: 1.0, turn: 1.04, evadeCost: 1, boost: 1, standoff: 17, res: { kinetic: 1, energy: 0.86, pierce: 1 },
@@ -107,7 +107,7 @@ export const FIGHTERS: Fighter[] = [
     colors: { pri: 0xf4d21f, sec: 0x1e2430, acc: 0x59f0c8, skin: 0xcf9a72, hair: 0x2f7f74 }, unlockLevel: 3, voice: { pitch: 185, formant: 1.05 },
   },
   {
-    id: 'vesper', name: 'Vesper Lune', callsign: 'DUSK', role: 'Assassin', tagline: 'It was already over.',
+    id: 'vesper', name: 'Vesper Lune', callsign: 'Dusk', role: 'Assassin', tagline: 'It was already over.',
     bio: 'Retired twice. The first retirement was voluntary.',
     passive: { name: 'Blind Side', desc: 'Hits from behind deal +28% damage.' },
     hp: 880, speed: 1.1, turn: 1.08, evadeCost: 0.9, boost: 1.08, standoff: 5, res: { kinetic: 1, energy: 1.05, pierce: 1 },
@@ -122,7 +122,7 @@ export const FIGHTERS: Fighter[] = [
     colors: { pri: 0x2b2433, sec: 0x0f0d14, acc: 0xff2e63, skin: 0xf0d6c8, hair: 0x4b0f22 }, unlockLevel: 5, voice: { pitch: 205, formant: 1.15 },
   },
   {
-    id: 'orrin', name: 'Orrin Halloway', callsign: 'APOGEE', role: 'Controller', tagline: 'Please, come closer. You have no choice.',
+    id: 'orrin', name: 'Orrin Halloway', callsign: 'Apogee', role: 'Controller', tagline: 'Please, come closer. You have no choice.',
     bio: 'A gravitational physicist asked to leave the academy after relocating its library four metres to the left. Politely.',
     passive: { name: 'Tidal Lock', desc: 'Deals +15% damage to slowed or pulled enemies.' },
     hp: 960, speed: 0.96, turn: 0.96, evadeCost: 1, boost: 1, standoff: 27, res: { kinetic: 1.02, energy: 0.95, pierce: 1 },
@@ -137,7 +137,7 @@ export const FIGHTERS: Fighter[] = [
     colors: { pri: 0x1f8f7a, sec: 0x2b2140, acc: 0xb58cff, skin: 0x8a5a3c, hair: 0xe9e4da }, unlockLevel: 7, voice: { pitch: 120, formant: 0.92 },
   },
   {
-    id: 'ayla', name: 'Ayla Sunderland', callsign: 'CHORUS', role: 'Support', tagline: 'Nobody falls on my watch.',
+    id: 'ayla', name: 'Ayla Sunderland', callsign: 'Chorus', role: 'Support', tagline: 'Nobody falls on my watch.',
     bio: 'Storm-rescue medic with nine hundred saves. She keeps a list, and she intends to add your team to it.',
     passive: { name: 'Resonance', desc: 'Her basic hits heal nearby allies for 35% of the damage.' },
     hp: 960, speed: 1.05, turn: 1.05, evadeCost: 0.9, boost: 1.02, standoff: 22, res: { kinetic: 1, energy: 0.95, pierce: 1 },
