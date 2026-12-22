@@ -1,5 +1,6 @@
 /** Turns simulation events into positioned sound, and keeps the score's intensity matched to the fight. */
 import type { Audio, At } from './audio';
+import { HEAVY } from '../effects/impact';
 import type { Ev } from '../combat/types';
 import type { Threat } from '../combat/actions';
 import type { World } from '../game/world';
@@ -20,7 +21,7 @@ export class CombatAudio {
         case 'swing': a.play('swing', S); if (Math.random() < 0.4) this.vox(ra, 'effort', 0.7); break; case 'shot': a.play('shot', S, 0.8 + (e.a % 5) * 0.12); break;
         case 'cast': a.play('cast', S, 0.8 + (e.a % 4) * 0.15); if (e.s === 'f' || e.s === 'ult') { a.play('ult', S); this.vox(ra, 'ult'); } break; case 'ult': a.play('ult', { ...S, gain: Math.max(0.35, S.gain) }); this.vox(ra, 'ult'); break;
         case 'fire': a.play(FIRE_SND[e.s] ?? 'boom', S, 0.9); break;
-        case 'hit': if (e.b === me) { a.play('hurt', { pan: P.pan, gain: Math.min(1, 0.4 + e.n / 130), far: 0 }); this.heat += 0.12; if (e.n > 70) this.vox(w.runner(me), 'hurt'); } else if (mine) { a.play('thump', { ...P, gain: Math.min(1, 0.45 + e.n / 200), far: 0 }, Math.min(1.6, e.n / 80)); this.heat += 0.1; if (e.n > 90) this.vox(w.runner(e.b), 'hurt', 0.8); } else a.play('thump', { ...P, gain: P.gain * 0.35 }, 0.6); break;
+        case 'hit': if (e.b === me) { a.play('hurt', { pan: P.pan, gain: Math.min(1, 0.4 + e.n / 130), far: 0 }); if (e.n >= HEAVY) { a.play('crack', { pan: P.pan, gain: 0.7, far: 0.1 }); a.dip(0.55, 0.18); } this.heat += 0.12; if (e.n > 70) this.vox(w.runner(me), 'hurt'); } else if (mine) { a.play('thump', { ...P, gain: Math.min(1, 0.45 + e.n / 200), far: 0 }, Math.min(1.6, e.n / 80), 1 + Math.min(8, w.runner(me)?.comboHits ?? 0) * 0.07); if (e.n >= HEAVY) { a.play('crack', { ...P, gain: Math.min(1, 0.55 + e.n / 320), far: 0 }); a.dip(0.45, 0.12); } this.heat += 0.1; if (e.n > 90) this.vox(w.runner(e.b), 'hurt', 0.8); } else a.play('thump', { ...P, gain: P.gain * 0.35 }, 0.6); break;
         case 'block': a.play('block', P); break; case 'parry': a.play('parry', { ...P, gain: mine ? 1 : P.gain }); if (mine) this.vox(ra, 'taunt', 0.8); break; case 'dodge': if (mine) a.play('dodge'); else a.play('dodge', { ...P, gain: P.gain * 0.5 }); break; case 'escape': if (mine) a.play('escape'); break; case 'counter': a.play('warp', S); break;
         case 'reflect': a.play('parry', P); break; case 'clash': a.play('clash', { ...P, gain: Math.max(P.gain, mine || e.b === me ? 1 : 0) }); break; case 'clashwin': a.play('break', P); break; case 'guardbreak': case 'interrupt': case 'bossbreak': a.play('break', P); break; case 'breaker': a.play('boom', P, 0.4); break; case 'slam': a.play('boom', P, 0.8); break; case 'ram': a.play('bump', P); break;
         case 'exec': a.play('horn', { ...P, gain: P.gain * 0.4 }); this.vox(ra, 'taunt'); break; case 'elim': { this.heat += 0.25; if (e.b === me) { a.play('down'); this.vox(w.runner(me), 'down'); } else { a.play(mine ? 'elim' : 'boom', mine ? { pan: 0, gain: 1, far: 0 } : P, 0.7); this.vox(w.runner(e.b), 'down', 0.8); } break; }

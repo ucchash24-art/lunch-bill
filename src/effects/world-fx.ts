@@ -9,6 +9,7 @@ import type { ChaseCam } from '../camera/chase';
 import type { BossView } from '../bosses/boss-view';
 import type { Look } from '../engine/looks';
 import type { World } from '../game/world';
+import { impactOf } from './impact';
 import type { Ev, Pickup, Projectile, Runner, Zone } from '../combat/types';
 import { IMPACTS, SKINS } from '../characters/skins';
 import { dirOf, dist, norm, sub, type V3 } from '../core/math';
@@ -21,7 +22,7 @@ const PROJ: Record<string, { c?: number; w: number; geo: 'dart' | 'blade' | 'spe
   seeker: { w: 0.22, geo: 'dart', s: 1 }, snare: { w: 0.5, geo: 'orb', s: 1.1 }, mark: { w: 0.3, geo: 'spear', s: 0.5 }, wellseed: { w: 0.6, geo: 'orb', s: 1 }, missile: { c: 0xff8a2a, w: 0.55, geo: 'missile', s: 1.7 }, voidspit: { c: 0xb45cff, w: 0.8, geo: 'orb', s: 1.4 }, spear: { c: 0xb8c8ff, w: 0.7, geo: 'spear', s: 2 }, halo: { c: 0xffc44d, w: 0.4, geo: 'orb', s: 1 },
 };
 interface PView { m: THREE.Mesh | null; orb: Shape | null; trail: Trail | null; k: string; c: THREE.Color; refl: boolean }
-export interface FxHost { world: World; me: () => number; view: (id: number) => RunnerView | undefined; boss: () => BossView | null; cam: ChaseCam; flash: (n: number, c?: number) => void; stop: (s: number) => void; slow: (scale: number, dur: number) => void; lightning: (n: number) => void; look: Look; reduced: () => boolean }
+export interface FxHost { world: World; me: () => number; view: (id: number) => RunnerView | undefined; boss: () => BossView | null; cam: ChaseCam; flash: (n: number, c?: number) => void; stop: (s: number) => void; slow: (scale: number, dur: number) => void; lightning: (n: number) => void; buzz: (ms: number, strength: number) => void; look: Look; reduced: () => boolean }
 
 export class WorldFx {
   group = new THREE.Group(); p = new Particles(); s = new Shapes(); t = new Trails(); b = new Bolts();
@@ -108,12 +109,17 @@ export class WorldFx {
   // ---------------------------------------------------------------- events
   private boom(p: V3, r: number, c: THREE.Color, heavy = true): void {
     const S = this.s; S.at(S.get('shell', c, r * 0.25, r, 0.42, 0.95), p); S.at(S.get('ring', c, r * 0.3, r * 1.45, 0.5, 0.8), p);
-    this.p.emit({ x: p.x, y: p.y, z: p.z, life: 0.16, s0: r * 0.9, s1: r * 1.5, c: c.clone().multiplyScalar(1.6), k: PK.glow }); this.p.burst(heavy ? 26 : 12, { x: p.x, y: p.y, z: p.z, life: 0.65, s0: 0.42, s1: 0.05, c, k: PK.spark, drag: 2.4 }, r * 4.2, 0.5);
+    this.p.emit({ x: p.x, y: p.y, z: p.z, life: 0.16, s0: r * 0.6, s1: r * 1.05, c: c.clone().multiplyScalar(1.3), k: PK.glow }); this.p.burst(heavy ? 26 : 12, { x: p.x, y: p.y, z: p.z, life: 0.65, s0: 0.42, s1: 0.05, c, k: PK.spark, drag: 2.4 }, r * 4.2, 0.5);
     if (heavy) this.p.burst(9, { x: p.x, y: p.y, z: p.z, life: 1.1, s0: r * 0.2, s1: r * 0.55, c: new THREE.Color(0.16, 0.14, 0.17).lerp(c, 0.1), a: 0.42, k: PK.smoke, drag: 3 }, r * 1.6, r * 0.2);
   }
   private slash(r: Runner, c: THREE.Color, size: number, roll: number, life = 0.24): void { const s = this.s.get('slash', c, size, size * 1.12, life, 1.1); s.m.rotation.order = 'YXZ'; const f = dirOf(r.body.yaw, r.body.pitch); s.m.rotation.set(r.body.pitch, -r.body.yaw, roll); this.s.at(s, { x: r.pos.x + f.x, y: r.pos.y + f.y, z: r.pos.z + f.z }); this.follow.push({ s, id: r.id }); }
-  private impact(p: V3, c: THREE.Color, n: number, dir?: V3): void { const k = Math.min(1.6, 0.5 + n / 110); this.p.emit({ x: p.x, y: p.y, z: p.z, life: 0.12, s0: 2.2 * k, s1: 3.4 * k, c: new THREE.Color(2, 1.9, 1.7), k: PK.star }); this.p.emit({ x: p.x, y: p.y, z: p.z, life: 0.22, s0: 1 * k, s1: 3.6 * k, c, k: PK.ring }); this.p.burst(7 + 9 * k, { x: p.x, y: p.y, z: p.z, vx: (dir?.x ?? 0) * 16, vy: (dir?.y ?? 0) * 16, vz: (dir?.z ?? 0) * 16, life: 0.42, s0: 0.28, s1: 0.04, c, k: PK.spark, drag: 3 }, 17 * k); }
+  /** Sparks start around the body, not inside it: during a freeze they would pile into a white blob over the fighter. */
+  private impact(p: V3, c: THREE.Color, n: number, dir?: V3): void { const k = Math.min(1.6, 0.5 + n / 110); this.p.emit({ x: p.x, y: p.y, z: p.z, life: 0.14, s0: 1.7 * k, s1: 3.2 * k, c: c.clone().lerp(new THREE.Color(1.7, 1.6, 1.4), 0.75), k: PK.star }); this.p.emit({ x: p.x, y: p.y, z: p.z, life: 0.22, s0: 1 * k, s1: 3.6 * k, c, k: PK.ring }); this.p.burst(7 + 9 * k, { x: p.x, y: p.y, z: p.z, vx: (dir?.x ?? 0) * 16, vy: (dir?.y ?? 0) * 16, vz: (dir?.z ?? 0) * 16, life: 0.42, s0: 0.24, s1: 0.04, c, k: PK.spark, drag: 3 }, 17 * k, 1.5 * k); }
 
+  /** heavy hits only: a shock ring that stands across the blow, and streaks thrown out of the far side */
+  private heavy(p: V3, c: THREE.Color, dir?: V3): void {
+    const s = this.s.get('ring', 0xffffff, 0.8, 8.5, 0.3, 1.2); this.s.at(s, p); if (!dir) return; this.p.burst(12, { x: p.x, y: p.y, z: p.z, vx: dir.x * 46, vy: dir.y * 46, vz: dir.z * 46, life: 0.34, s0: 0.34, s1: 0.04, c: c.clone().lerp(new THREE.Color(1.3, 1.3, 1.3), 0.3), k: PK.spark, drag: 4 }, 12, 1.6);
+  }
   handle(evs: readonly Ev[]): void {
     const w = this.h.world, me = this.h.me(), H = this.h, S = this.s, P = this.p;
     for (const e of evs) {
@@ -133,15 +139,15 @@ export class WorldFx {
         case 'ult': if (a) { S.at(S.get('ring', ca, 14, 1, Math.max(0.3, e.n), 1.3), a.pos); this.boom(a.pos, 5, ca, false); if (mine) { H.cam.zoom(-9); H.slow(0.55, 0.3); H.flash(0.35, ca.getHex()); } else if (onMe) { H.flash(0.25, FOE); H.cam.shake(0.25); } } break;
         case 'fire': this.fire(e, ca); break;
         case 'hit': {
-          const d = a ? norm(sub(e.p, a.pos)) : undefined, core = e.s === 'core' || e.s === 'boss'; this.impact(e.p, ca, e.n, d); vb?.hit(new THREE.Color(1, 0.92, 0.85), 0.55 + Math.min(0.6, e.n / 150)); if (e.s === 'boss') H.boss()?.hit();
-          if (mine) { const k = Math.min(1, e.n / 150); if (!core || e.n > 60) H.stop(0.018 + k * 0.06); H.cam.shake(0.05 + k * 0.2); if (d) H.cam.push(d, 0.25 + k * 0.5); }
-          if (onMe) { H.cam.shake(0.14 + Math.min(0.4, e.n / 260)); if (d) H.cam.push(d, 0.5); }
+          const d = a ? norm(sub(e.p, a.pos)) : undefined, core = e.s === 'core' || e.s === 'boss', im = impactOf(e.n); vb?.recoil(d, im.jolt); this.impact(e.p, ca, e.n, d); vb?.hit(new THREE.Color(1, 0.92, 0.85), 0.4 + Math.min(0.45, e.n / 200)); if (e.s === 'boss') H.boss()?.hit();
+          if (mine) { const q = core ? 0.6 : 1; if (!core || im.tier === 2) H.stop(im.stop * q); H.cam.shake(im.shake * q * 0.8); if (im.zoom) H.cam.zoom(im.zoom * q); if (d) H.cam.push(d, im.kick * q); H.buzz(im.buzz, im.tier * 0.4); if (im.tier === 2) this.heavy(e.p, ca, d); }
+          if (onMe) { H.cam.shake(0.12 + im.shake * 0.8); if (d) H.cam.push(d, 0.3 + im.kick * 0.6); H.buzz(18 + im.buzz, 0.4 + im.tier * 0.3); }
           break; }
         case 'block': if (b || a) { S.at(S.get('hex', 0x9fdcff, 1.7, 2.5, 0.2, 1), e.p); P.burst(9, { ...e.p, life: 0.35, s0: 0.25, c: col(0x9fdcff, 1.4), k: PK.spark }, 14); if (mine) H.cam.shake(0.1); } break;
-        case 'parry': S.at(S.get('ring', 0xffffff, 0.8, 7, 0.34, 1.5), e.p); S.at(S.get('shell', 0xffe27a, 1, 4, 0.3, 1.2), e.p); P.emit({ ...e.p, life: 0.2, s0: 4, s1: 7, c: new THREE.Color(2.4, 2.1, 1.2), k: PK.star }); P.burst(22, { ...e.p, life: 0.5, s0: 0.3, c: col(0xffe27a, 1.8), k: PK.spark }, 24); if (mine) { H.stop(0.09); H.slow(0.4, 0.22); H.flash(0.3, 0xffe9a8); H.cam.zoom(-6); H.cam.shake(0.2); } else if (onMe) { H.stop(0.05); H.cam.shake(0.3); } break;
-        case 'dodge': case 'escape': if (a) { S.at(S.get('shell', e.t === 'escape' ? 0xffd60a : 0x8ff0ff, 1.5, 6.5, 0.5, 1.1), a.pos); S.at(S.get('ring', 0xffffff, 1, 9, 0.45, 0.9), a.pos); if (mine) { H.slow(e.t === 'escape' ? 0.25 : 0.32, e.t === 'escape' ? 0.42 : 0.3); H.flash(0.22, 0x9feaff); H.cam.zoom(7); } } break;
+        case 'parry': S.at(S.get('ring', 0xffffff, 0.8, 7, 0.34, 1.5), e.p); S.at(S.get('shell', 0xffe27a, 1, 4, 0.3, 1.2), e.p); P.emit({ ...e.p, life: 0.2, s0: 4, s1: 7, c: new THREE.Color(2.4, 2.1, 1.2), k: PK.star }); P.burst(22, { ...e.p, life: 0.5, s0: 0.3, c: col(0xffe27a, 1.8), k: PK.spark }, 24); if (mine) { H.stop(0.12); H.buzz(30, 0.7); H.slow(0.4, 0.22); H.flash(0.3, 0xffe9a8); H.cam.zoom(-6); H.cam.shake(0.2); } else if (onMe) { H.stop(0.05); H.cam.shake(0.3); } break;
+        case 'dodge': case 'escape': if (a) { S.at(S.get('shell', e.t === 'escape' ? 0xffd60a : 0x8ff0ff, 1.5, 6.5, 0.5, 1.1), a.pos); S.at(S.get('ring', 0xffffff, 1, 9, 0.45, 0.9), a.pos); if (mine) { H.slow(e.t === 'escape' ? 0.25 : 0.32, e.t === 'escape' ? 0.42 : 0.3); H.flash(0.22, 0x9feaff); H.cam.zoom(7); H.buzz(24, 0.5); } } break;
         case 'reflect': S.at(S.get('ring', 0xffe27a, 0.8, 4.5, 0.3, 1.2), e.p); break;
-        case 'clash': { const c = col(0xfff2c0, 1.3), R = e.n ? 14 : 6; S.at(S.get('shell', c, 1, R, 0.5, 1.2), e.p); S.at(S.get('ring', c, 1, R * 1.7, 0.6, 1.2), e.p); P.burst(34, { ...e.p, life: 0.7, s0: 0.36, c, k: PK.spark }, 34); if (mine || onMe) { H.stop(0.08); H.cam.shake(0.5); H.cam.zoom(-5); } break; }
+        case 'clash': { const c = col(0xfff2c0, 1.3), R = e.n ? 14 : 6; S.at(S.get('shell', c, 1, R, 0.5, 1.2), e.p); S.at(S.get('ring', c, 1, R * 1.7, 0.6, 1.2), e.p); P.burst(34, { ...e.p, life: 0.7, s0: 0.36, c, k: PK.spark }, 34); if (mine || onMe) { H.stop(0.1); H.buzz(40, 0.8); H.cam.shake(0.5); H.cam.zoom(-5); } break; }
         case 'clashwin': this.boom(e.p, e.n ? 14 : 7, e.a ? ca : col(0xffffff)); if (mine || onMe) { H.cam.shake(0.5); H.stop(0.07); } break;
         case 'intercept': S.at(S.get('ring', 0xffd60a, 1, 6, 0.4, 1.1), e.p); if (mine) H.slow(0.5, 0.12); break;
         case 'breaker': if (a) { S.at(S.get('shell', 0x9fdcff, 1, 11, 0.45, 1.3), a.pos); S.at(S.get('ring', 0xffffff, 1, 14, 0.5, 1), a.pos); P.burst(24, { ...a.pos, life: 0.6, s0: 0.35, c: col(0x9fdcff, 1.6), k: PK.spark }, 30); if (mine) { H.cam.shake(0.3); H.cam.zoom(6); } } break;
@@ -149,10 +155,10 @@ export class WorldFx {
         case 'stagger': if (a && near) P.burst(4, { ...e.p, life: 0.5, s0: 0.3, c: col(0xffe27a), k: PK.star }, 6); break;
         case 'guardbreak': S.at(S.get('hex', 0xff6b6b, 2, 4, 0.4, 1.3), e.p); P.burst(24, { ...e.p, life: 0.9, s0: 0.45, c: col(0x9fdcff), k: PK.flake, g: -20 }, 14); if (mine) { H.cam.shake(0.45); H.flash(0.25, 0xff5a6a); } break;
         case 'interrupt': S.at(S.get('ring', 0xff6b6b, 3, 0.6, 0.25, 1), e.p); break;
-        case 'slam': this.boom(e.p, 7, col(0xffd9a0)); P.burst(18, { ...e.p, life: 1.3, s0: 0.5, c: col(H.look.a), k: PK.flake, g: -26, drag: 0.5 }, 18); if (mine || onMe) { H.cam.shake(0.55); H.stop(0.06); } break;
+        case 'slam': this.boom(e.p, 7, col(0xffd9a0)); P.burst(18, { ...e.p, life: 1.3, s0: 0.5, c: col(H.look.a), k: PK.flake, g: -26, drag: 0.5 }, 18); if (mine || onMe) { H.cam.shake(0.55); H.stop(0.11); H.buzz(40, 0.9); } break;
         case 'ram': this.boom(e.p, 4, col(0xffffff), false); if (mine || onMe) H.cam.shake(0.3); break;
         case 'heal': if (b) P.burst(5, { ...b.pos, vy: 5, life: 0.8, s0: 0.4, c: col(0x6dffab, 1.2), k: PK.star }, 3, 1.4); break;
-        case 'elim': { const c = b ? this.accent(e.b) : ca; this.boom(e.p, 9, c); S.at(S.get('ring', 0xffffff, 1, 18, 0.7, 0.9), e.p); P.burst(34, { ...e.p, life: 1.6, s0: 0.42, c, k: PK.flake, g: -14, drag: 0.9 }, 20); if (mine) { H.slow(0.35, 0.34); H.stop(0.09); H.cam.shake(0.45); H.flash(0.2, 0xffffff); } if (onMe) { H.cam.shake(0.8); H.flash(0.4, FOE); } break; }
+        case 'elim': { const c = b ? this.accent(e.b) : ca; this.boom(e.p, 9, c); S.at(S.get('ring', 0xffffff, 1, 18, 0.7, 0.9), e.p); P.burst(34, { ...e.p, life: 1.6, s0: 0.42, c, k: PK.flake, g: -14, drag: 0.9 }, 20); if (mine) { H.slow(0.35, 0.34); H.stop(0.14); H.buzz(60, 1); H.cam.zoom(-6); H.cam.shake(0.45); H.flash(0.2, 0xffffff); } if (onMe) { H.cam.shake(0.8); H.flash(0.4, FOE); H.buzz(120, 1); } break; }
         case 'boom': { const c = e.s === 'wall' ? ca : e.s === 'mend' ? col(0x7dffb0) : e.s === 'part' ? col(0xffb060, 1.4) : e.a ? (a ? ca : col(0xffa050, 1.2)) : col(0xffa040, 1.2); if (e.s === 'wall') { P.burst(7, { ...e.p, life: 0.4, s0: 0.3, c, k: PK.spark }, 12); break; } if (e.s === 'mend') { S.at(S.get('aura', c, 2, e.n, 0.7, 0.9), e.p); P.burst(26, { ...e.p, vy: 4, life: 1, s0: 0.45, c, k: PK.star }, 14, 3); break; } if (e.s === 'dash') { S.at(S.get('ring', 0xb45cff, 2, 16, 0.5, 1.2), e.p); break; } this.boom(e.p, Math.max(3, e.n), c); const dm = dist(e.p, H.cam.cam.position); H.cam.shake(Math.max(0, 0.5 - dm / 130) * Math.min(1, e.n / 12)); break; }
         case 'lightning': { this.v.set(e.p.x + (Math.random() - 0.5) * 20, e.p.y + 90, e.p.z + (Math.random() - 0.5) * 20); this.v2.set(e.p.x, e.p.y, e.p.z); const c = e.s === 'blackout' ? col(0x59f0c8, 1.5) : col(0xcfd8ff, 1.6); if (e.s === 'blackout') this.v.y = e.p.y + 26; this.b.spawn(this.v, this.v2, c, e.s === 'blackout' ? 2 : 4); this.boom(e.p, Math.max(4, e.n || 4), c, e.s !== 'blackout'); if (e.s === 'bolt') { H.lightning(0.8); H.cam.shake(Math.max(0, 0.45 - dist(e.p, H.cam.cam.position) / 140)); } break; }
         case 'blink': { const c = e.a >= 900 ? col(0xb45cff, 1.4) : ca, R = e.a >= 900 ? 9 : 2.4; S.at(S.get('shell', c, R, R * 0.2, 0.3, 1.2), e.p); P.burst(20, { ...e.p, life: 0.5, s0: 0.35, c, k: PK.spark }, 14, 1); break; }

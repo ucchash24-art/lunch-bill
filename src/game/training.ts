@@ -9,7 +9,7 @@ import { add, clone, dirOf, dist, dot, mul, norm, pitchOf, sub, v3, yawOf, wrap,
 import { Brain, type Difficulty } from '../ai/brain';
 import { getArena } from '../arenas/arenas';
 import { h, text } from '../ui/dom';
-import { keyName, type Action } from '../controls/controls';
+import type { Action } from '../controls/controls';
 
 // ---------------------------------------------------------------- dummies
 export type DummyMode = 'still' | 'fly' | 'melee' | 'shoot' | 'guard' | 'spar';
@@ -96,7 +96,7 @@ export class TrainingDriver implements Driver {
 
 // ---------------------------------------------------------------- flight school
 interface Lesson { title: string; key: string; touch: string; goal: number; hl?: Action; setup?: (s: SchoolDriver, m: Match) => void; ev?: (e: Ev, me: number, m: Match, s: SchoolDriver) => number; tick?: (m: Match, s: SchoolDriver) => number }
-const K = (m: Match, a: Action): string => `<kbd>${keyName(m.ctx.controls.o.bindings[a][0] ?? '')}</kbd>`;
+const K = (m: Match, a: Action): string => `<kbd>${m.ctx.controls.label(a)}</kbd>`;
 const LESSONS: Lesson[] = [
   { title: 'Flick to turn', key: 'You never stop flying, you only redirect. Tap {left} or {right} to flick sideways.', touch: 'You never stop flying, you only redirect. Swipe left or right anywhere on the screen.', goal: 4, ev: (e, me) => (e.t === 'flick' && e.a === me ? 1 : 0) },
   { title: 'Climb and dive', key: 'Tap {up} to climb and {down} to dive. Dives build speed, climbs spend it.', touch: 'Swipe up to climb and down to dive. Dives build speed, climbs spend it.', goal: 2, tick: (m, s) => { const p = m.me.body.pitch; if (p > 0.55 && !s.f.up) { s.f.up = true; return 1; } if (p < -0.55 && !s.f.dn) { s.f.dn = true; return 1; } return 0; } },

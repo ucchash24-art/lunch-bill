@@ -40,6 +40,16 @@ Characters are sculpted in code (`tools/sculpt`), turned into meshes, given skin
 
 These scale how fast ticks are requested, never the length of a tick, so results do not depend on the visual settings.
 
+`effects/impact.ts` decides how heavy a hit feels: freeze, shake, camera kick, zoom, body recoil and vibration all come from one table keyed on damage. Hits under 40 never freeze the game. `HitStop` is the only owner of the freeze, so overlapping hits share one and cannot add up.
+
+## Camera
+
+`ChaseCam` applies everything that moves the lens (lag, kicks) before a final push out of walls, so it never ends up inside geometry. View swing is capped by `MAX_TURN`: lower is smoother, higher keeps a locked target on screen more of the time. The camera cuts on respawn instead of swinging across the arena. When a wall forces it close, the fighter fades.
+
+## Input devices
+
+`Controls` holds the state the simulation samples. Keyboard, mouse and touch write to it directly, and `controls/gamepad.ts` polls the gamepad once a frame and feeds in the same presses, flicks and steering. `Controls.device` is the last device used, and on-screen prompts follow it.
+
 ## Duel tuning
 
 Fighters are balanced for teams. In Solo Duel `DUEL_EDGE` in `characters/roster.ts` adjusts damage a little, and the fighter's profile tells the player.

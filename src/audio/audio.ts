@@ -11,19 +11,21 @@ const HERE: At = { pan: 0, gain: 1, far: 0 };
 
 export class Audio {
   ctx: AudioContext | null = null; music: Music | null = null; vols: Vols = { master: 0.8, music: 0.55, effects: 0.85, voice: 0.8 };
-  private out!: GainNode; private fx!: GainNode; private mus!: GainNode; private vox!: GainNode; private amb!: GainNode; private noiseBuf!: AudioBuffer; private live = 0; private wind: { g: GainNode; f: BiquadFilterNode; jg: GainNode; jo: OscillatorNode; jf: BiquadFilterNode } | null = null; private ambStop: (() => void) | null = null; private last = new Map<string, number>(); private want: [Mood, number] = ['menu', 0]; private duck = 1; private verb!: ConvolverNode;
+  private out!: GainNode; private fx!: GainNode; private mus!: GainNode; private dipG!: GainNode; private vox!: GainNode; private amb!: GainNode; private noiseBuf!: AudioBuffer; private live = 0; private wind: { g: GainNode; f: BiquadFilterNode; jg: GainNode; jo: OscillatorNode; jf: BiquadFilterNode } | null = null; private ambStop: (() => void) | null = null; private last = new Map<string, number>(); private want: [Mood, number] = ['menu', 0]; private duck = 1; private verb!: ConvolverNode;
   /** Must be called from a user gesture (browser autoplay rules). */
   unlock(): void {
     if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
     try { this.ctx = new AudioContext({ latencyHint: 'interactive' }); } catch { return; }
     const c = this.ctx, lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 6; lim.attack.value = 0.003; lim.release.value = 0.18; lim.connect(c.destination);
-    this.out = c.createGain(); this.out.connect(lim); const mk = (): GainNode => { const g = c.createGain(); g.connect(this.out); return g; }; this.fx = mk(); this.mus = mk(); this.vox = mk(); this.amb = c.createGain(); this.amb.connect(this.fx);
+    this.out = c.createGain(); this.out.connect(lim); const mk = (): GainNode => { const g = c.createGain(); g.connect(this.out); return g; }; this.fx = mk(); this.dipG = mk(); this.mus = c.createGain(); this.mus.connect(this.dipG); this.vox = mk(); this.amb = c.createGain(); this.amb.connect(this.fx);
     this.noiseBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const ir = c.createBuffer(2, c.sampleRate * 1.6, c.sampleRate); for (let k = 0; k < 2; k++) { const b = ir.getChannelData(k); for (let i = 0; i < b.length; i++) b[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / b.length, 3.2); } this.verb = c.createConvolver(); this.verb.buffer = ir; const vg = c.createGain(); vg.gain.value = 0.22; this.verb.connect(vg); vg.connect(this.fx);
     this.setVols(this.vols); this.music = new Music(c, this.mus, this.noiseBuf); this.music.play(...this.want);
   }
   setVols(v: Vols): void { this.vols = v; if (!this.ctx) return; const t = this.ctx.currentTime, s = (g: GainNode, x: number): void => { g.gain.setTargetAtTime(x * x, t, 0.05); }; s(this.out, v.master); s(this.fx, v.effects); s(this.mus, v.music * this.duck); s(this.vox, v.voice); }
   hush(on: boolean): void { this.duck = on ? 0.55 : 1; this.setVols(this.vols); if (this.ctx) this.amb.gain.setTargetAtTime(on ? 0.15 : 1, this.ctx.currentTime, 0.1); if (on) this.flight(0, false, 0); }
+  /** Ducks the music for a moment so a heavy blow has room. Its own node, so the player's volume is never overwritten. */
+  dip(depth: number, secs: number): void { const c = this.ctx; if (!c) return; const g = this.dipG.gain, t = c.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(1 - depth, t, 0.012); g.setTargetAtTime(1, t + secs, 0.16); }
   suspend(on: boolean): void { if (!this.ctx) return; if (on) void this.ctx.suspend(); else void this.ctx.resume(); }
   mood(m: Mood, seed = 0): void { this.want = [m, seed]; this.music?.play(m, seed); }
   intensity(n: number): void { if (this.music) this.music.intensity = n; }
@@ -38,7 +40,7 @@ export class Audio {
   private hiss(o: AudioNode, type: BiquadFilterType, f0: number, f1: number, dur: number, vol: number, at = 0, q = 1, atk = 0.004): void { const c = this.ctx!, t = c.currentTime + at, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noiseBuf; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f); f.connect(g); g.connect(o); s.start(t, Math.random()); s.stop(t + dur + 0.02); }
 
   /** Throttled per name so ten simultaneous events don't become noise. */
-  play(n: string, a: At = HERE, k = 1): void {
+  play(n: string, a: At = HERE, k = 1, p = 1): void {
     if (!this.ctx) return; const now = this.ctx.currentTime, l = this.last.get(n) ?? -1; if (now - l < 0.03) return; this.last.set(n, now); const D = 0.5, b = (d = D, w = 0.3): GainNode | null => this.bus(a, d, w); let o: GainNode | null;
     const T = this.tone.bind(this), H = this.hiss.bind(this), r = 0.94 + Math.random() * 0.12;
     switch (n) {
@@ -50,7 +52,9 @@ export class Audio {
       case 'wallkick': if ((o = b())) { T(o, 'square', 170, 420, 0.13, 0.16); H(o, 'highpass', 1200, 4000, 0.16, 0.3); } break;
       case 'swing': if ((o = b(0.4, 0.1))) H(o, 'bandpass', 500 * r, 2600 * r, 0.17, 0.42, 0, 2); break;
       case 'shot': if ((o = b(0.4, 0.15))) { T(o, 'square', 880 * k * r, 210 * k, 0.12, 0.13); H(o, 'highpass', 3000, 1500, 0.06, 0.2); } break;
-      case 'thump': if ((o = b(0.4))) { T(o, 'sine', 210 - k * 50, 46, 0.18 + k * 0.1, 0.65); H(o, 'bandpass', 2600, 700, 0.07 + k * 0.05, 0.45); T(o, 'triangle', 1250 * r, 500, 0.05, 0.2); } break;
+      case 'thump': if ((o = b(0.4))) { T(o, 'sine', 210 - k * 50, 46, 0.18 + k * 0.1, 0.65); H(o, 'bandpass', 2600, 700, 0.07 + k * 0.05, 0.45); T(o, 'triangle', 1250 * r * p, 500 * p, 0.05, 0.2); } break;
+      // heavy blows add a crack on top and a long sub underneath, so weight is audible as well as louder
+      case 'crack': if ((o = b(0.8, 0.45))) { H(o, 'highpass', 6200 * r, 1800, 0.05, 0.7); H(o, 'bandpass', 1500 * r, 380, 0.16, 0.6, 0.004, 0.9); T(o, 'sine', 128, 34, 0.42, 0.75); T(o, 'square', 330 * r, 90, 0.07, 0.16); } break;
       case 'hurt': if ((o = b(0.5, 0.05))) { T(o, 'sawtooth', 160, 62, 0.22, 0.32); T(o, 'sine', 95, 40, 0.26, 0.6); H(o, 'lowpass', 1100, 250, 0.2, 0.45); } break;
       case 'block': if ((o = b(0.4))) { T(o, 'triangle', 560 * r, 390, 0.14, 0.3); H(o, 'bandpass', 1800, 900, 0.09, 0.35, 0, 3); } break;
       case 'parry': if ((o = b(1, 0.7))) { for (const [f, v] of [[1870, 0.26], [2805, 0.16], [4210, 0.1], [935, 0.2]] as const) T(o, 'sine', f * r, f * r * 0.995, 0.62, v); H(o, 'highpass', 5000, 2500, 0.05, 0.6); } break;

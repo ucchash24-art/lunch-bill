@@ -12,12 +12,13 @@ import { dirOf, dist } from '../core/math';
 import type { Gfx } from '../engine/gfx';
 import type { Audio } from '../audio/audio';
 import type { Controls } from '../controls/controls';
+import type { Haptics } from '../controls/haptics';
 import type { Settings } from '../storage/save';
 import type { Portraits } from '../ui/portraits';
 import type { Ev, Runner } from '../combat/types';
 import type { Cine } from '../camera/chase';
 
-export interface Ctx { gfx: Gfx; audio: Audio; controls: Controls; portraits: Portraits; settings: Settings; layer: HTMLElement }
+export interface Ctx { haptics: Haptics; gfx: Gfx; audio: Audio; controls: Controls; portraits: Portraits; settings: Settings; layer: HTMLElement }
 /** Training, tutorial and the flight course plug in here instead of living in the loop. */
 export interface Driver { attach(m: Match): void; tick(m: Match): void; events(m: Match, e: readonly Ev[]): void; frame(m: Match, dt: number): void; dispose(): void }
 export interface MatchOpts { onOver: (m: Match) => void; onPause: () => void; onScore: (on: boolean) => void; onLost?: (why: string) => void; driver?: Driver }
@@ -25,7 +26,7 @@ export interface MatchOpts { onOver: (m: Match) => void; onPause: () => void; on
 export class Match {
   scene: MatchScene; hud!: Hud; paused = false; ended = false; tgt = 0; private acc = 0; private sound!: CombatAudio; private overT = 0; private lastAtk = false; private relockT = 0; private spectating = 0; private introDone = false; private bossDead = 0; private keepT = 0; private flags = { done: false };
   constructor(public ctx: Ctx, public s: Session, private o: MatchOpts) {
-    const st = ctx.settings; this.scene = new MatchScene(s.world, ctx.gfx, s.me, { reduced: () => ctx.settings.reduceFlash, slowmo: () => ctx.settings.slowmo, frames: () => ctx.settings.hitstop });
+    const st = ctx.settings; this.scene = new MatchScene(s.world, ctx.gfx, s.me, { reduced: () => ctx.settings.reduceFlash, slowmo: () => ctx.settings.slowmo, frames: () => ctx.settings.hitstop, buzz: (ms, k) => ctx.haptics.buzz(ms, k) });
     Object.assign(this.scene.cam.opts, { shake: st.shake, motion: st.motion, fov: st.fov });
   }
   get me(): Runner { return this.s.world.runner(this.s.me)!; }
@@ -33,7 +34,7 @@ export class Match {
     const { ctx, s } = this, w = s.world; await Promise.all([this.scene.load((k, t) => p(k * 0.9, t)), ...w.runners.map(r => ctx.portraits.get(r.ch.id, r.skin))]); p(1, 'Ready');
     this.hud = new Hud(w, s.me, ctx.controls, { portrait: r => ctx.portraits.peek(r.ch.id, r.skin), onPause: this.o.onPause, onLock: () => this.lockNext(), scale: ctx.settings.buttonScale, left: ctx.settings.leftHanded, numbers: ctx.settings.numbers }); ctx.layer.append(this.hud.root);
     this.sound = new CombatAudio(ctx.audio, w, s.me, () => this.scene.cam.yaw);
-    const c = ctx.controls; c.onLock = () => this.lockNext(); const at = (x: number, y: number): number => pickAt(w, this.me, this.scene.cam.cam, ctx.gfx.w, ctx.gfx.h, x, y)?.id ?? 0; let under = 0; c.onTouch = (x, y) => { under = at(x, y); }; c.onTap = (x, y) => { const id = under || at(x, y); if (id) this.setTarget(id); }; c.onPause = this.o.onPause; c.onScore = this.o.onScore; c.onDevice = () => this.hud.keys(); c.enable(true);
+    const c = ctx.controls; c.onLock = () => this.lockNext(); const at = (x: number, y: number): number => pickAt(w, this.me, this.scene.cam.cam, ctx.gfx.w, ctx.gfx.h, x, y)?.id ?? 0; let under = 0; c.onTouch = (x, y) => { under = at(x, y); }; c.onTap = (x, y) => { const id = under || at(x, y); if (id) this.setTarget(id); }; c.onPause = this.o.onPause; c.onScore = this.o.onScore; c.onDevice = () => this.hud.keys(); c.onPad = () => this.skipIntro(); c.onFlick = () => ctx.haptics.buzz(8, 0.15); c.enable(true);
     const base = w.arena.id.split('#')[0]!; ctx.audio.ambience(base); ctx.audio.mood(w.boss ? 'boss' : 'battle', w.boss ? BOSS_IDS.indexOf(w.boss.kind) : Math.max(0, ARENA_IDS.indexOf(base))); this.intro(); this.o.driver?.attach(this);
   }
   setTarget(id: number): void { if (id !== this.tgt) { this.tgt = id; this.ctx.audio.play('ui', undefined, 1.6); } }
@@ -48,7 +49,7 @@ export class Match {
   }
   skipIntro(): void { const m = this.s.world.match; if (m.phase === 'intro' && m.introT > 0.6 && m.round === 1) m.introT = 0.6; }
   private around(r: Runner, R: number, h: number, sp: number): Cine { return (t, o) => { const v = this.scene.views.get(r.id)?.pos ?? r.pos, a = r.body.yaw + Math.PI + 0.7 + t * sp + Math.PI; o.pos.set(v.x + Math.sin(a) * R, v.y + h, v.z - Math.cos(a) * R); o.look.set(v.x, v.y + 0.4, v.z); o.fov = 48; }; }
-  private spectate(): void { const w = this.s.world, me = this.me; if (me.alive || this.ended || w.match.phase !== 'live') { if (this.spectating) { this.spectating = 0; this.scene.play(null); if (me.alive) this.scene.cam.snap(me.body.yaw); } return; } if (me.respawnT < 1e8) return; const cur = w.runner(this.spectating); if (cur?.alive) return; const n = w.runners.find(r => r.alive && r.team === me.team); if (n) { this.spectating = n.id; this.scene.play((_, o) => { const f = dirOf(n.body.yaw, n.body.pitch * 0.5), p = this.scene.views.get(n.id)?.pos ?? n.pos; o.pos.lerp({ x: p.x - f.x * 13, y: p.y - f.y * 13 + 4, z: p.z - f.z * 13 } as never, o.pos.lengthSq() ? 0.08 : 1); o.look.set(p.x, p.y, p.z); o.fov = 64; }); } }
+  private spectate(): void { const w = this.s.world, me = this.me; if (me.alive || this.ended || w.match.phase !== 'live') { if (this.spectating) { this.spectating = 0; this.scene.play(null); if (me.alive) this.scene.cam.snap(me.body.yaw); } return; } if (me.respawnT < 1e8) return; const cur = w.runner(this.spectating); if (cur?.alive) return; const n = w.runners.find(r => r.alive && r.team === me.team); if (n) { this.spectating = n.id; let last = 0; this.scene.play((t, o) => { const k = 1 - Math.exp(-5 * Math.max(0, t - last)); last = t; const f = dirOf(n.body.yaw, n.body.pitch * 0.5), p = this.scene.views.get(n.id)?.pos ?? n.pos; o.pos.lerp({ x: p.x - f.x * 13, y: p.y - f.y * 13 + 4, z: p.z - f.z * 13 } as never, last > 0 && t > 0.02 ? k : 1); o.look.set(p.x, p.y, p.z); o.fov = 64; }); } }
 
   // ---------------------------------------------------------------- frame
   pause(on: boolean): void { if (this.ended) return; this.paused = on; this.ctx.controls.enable(!on); this.ctx.audio.hush(on); if (!on) this.acc = 0; }
@@ -78,5 +79,5 @@ export class Match {
     }
   }
   apply(st: Settings): void { this.ctx.settings = st; Object.assign(this.scene.cam.opts, { shake: st.shake, motion: st.motion, fov: st.fov }); this.hud.ov.numbers = st.numbers; this.hud.root.style.setProperty('--bs', String(st.buttonScale)); this.hud.root.classList.toggle('lefty', st.leftHanded); this.hud.keys(); }
-  dispose(): void { this.o.driver?.dispose(); const c = this.ctx.controls; c.enable(false); c.onLock = c.onPause = () => {}; c.onTap = c.onTouch = () => {}; c.onScore = () => {}; c.onDevice = () => {}; this.ctx.audio.flight(0, false, 0); this.ctx.audio.ambience(null); this.hud?.dispose(); this.scene.dispose(); }
+  dispose(): void { this.o.driver?.dispose(); const c = this.ctx.controls; c.enable(false); c.onLock = c.onPause = () => {}; c.onTap = c.onTouch = () => {}; c.onScore = c.onPad = c.onFlick = () => {}; c.onDevice = () => {}; this.ctx.audio.flight(0, false, 0); this.ctx.audio.ambience(null); this.hud?.dispose(); this.scene.dispose(); }
 }

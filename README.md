@@ -24,19 +24,21 @@ Upload `dist/` to any static host. Paths are relative, so it also works from a s
 
 ## Controls
 
-| Action | Keyboard and mouse | Touch |
-| --- | --- | --- |
-| Turn | Tap WASD or arrows to flick, hold to carve | Swipe, or keep dragging to carve |
-| Reverse | Double-tap a direction | Swipe twice the same way |
-| Evade, hold to boost | Space | Double-tap, or the chevrons |
-| Attack | Left mouse button or J | Sword button |
-| Lock a target | Right mouse button | Tap the opponent |
-| Specials | Q and E | Special buttons |
-| Ultimate | F | Ultimate button |
-| Defend | Shift | Shield button |
-| Pause | Esc | Pause button |
+| Action | Keyboard and mouse | Touch | Gamepad (Xbox names) |
+| --- | --- | --- | --- |
+| Turn | Tap WASD or arrows to flick, hold to carve | Swipe, or keep dragging to carve | Snap the left stick or directional pad to flick, hold to carve |
+| Reverse | Double-tap a direction | Swipe twice the same way | Snap twice the same way |
+| Evade, hold to boost | Space | Double-tap, or the chevrons | A |
+| Attack | Left mouse button or J | Sword button | X |
+| Lock a target | Right mouse button | Tap the opponent | LT |
+| Specials | Q and E | Special buttons | LB and RB |
+| Ultimate | F | Ultimate button | Y |
+| Defend | Shift | Shield button | B |
+| Pause | Esc | Pause button | Menu |
 
-Every key can be changed in Settings, and the buttons on screen work with a mouse too.
+After a swipe, keep the finger down and lean it like a stick to carve. The menus work with a gamepad too: the stick moves, A selects, B goes back.
+
+Every key and gamepad button can be changed in Settings, and the buttons on screen work with a mouse too.
 
 ## What is in it
 

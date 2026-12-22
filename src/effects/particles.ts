@@ -24,11 +24,11 @@ else{float a=vR*6.28+(kd>1.5&&kd<3.5?t*(vR-.5)*(kd>2.5?9.:1.2):0.);float c=cos(a
 gl_Position=projectionMatrix*mv;vU=q;vC=aC;vK=kd;vA=k;float dz=-mv.z;vC.a*=smoothstep(1.2,5.,dz);}`,
       fragmentShader: `${NOISE}varying vec2 vU;varying vec4 vC;varying float vK,vA,vR;void main(){float r=length(vU),a=0.,add=1.;vec3 c=vC.rgb;float f=1.-vA;
 if(vK<.5){a=pow(max(0.,1.-r),2.2)*f;c+=pow(max(0.,1.-r*1.8),3.)*.8*f;}
-else if(vK<1.5){a=max(0.,1.-abs(vU.x))*max(0.,1.-abs(vU.y))*smoothstep(0.,.4,f);c+=.5*a;}
+else if(vK<1.5){a=max(0.,1.-abs(vU.x))*max(0.,1.-abs(vU.y))*smoothstep(0.,.4,f);c+=.5*a;add=.45;}
 else if(vK<2.5){float n=noise3(vec3(vU*1.8+vR*30.,vA*1.6));a=smoothstep(1.,.25,r+n*.55-.12)*f*f*(.5+.7*n);add=0.;c*=.7+.6*n;}
 else if(vK<3.5){a=step(abs(vU.x)+abs(vU.y)*.62,.72)*smoothstep(0.,.25,f);add=.35;}
-else if(vK<4.5){a=smoothstep(.13,.0,abs(r-.84))*f*f;}
-else{float s=max(0.,1.-abs(vU.x)*7.)*max(0.,1.-abs(vU.y))+max(0.,1.-abs(vU.y)*7.)*max(0.,1.-abs(vU.x));a=(s+pow(max(0.,1.-r),4.))*f;}
+else if(vK<4.5){a=smoothstep(.13,.0,abs(r-.84))*f*f;add=.4;}
+else{vec2 q=abs(vU);float s=max(0.,1.-q.x*11./(1.02-q.y))*(1.-q.y)+max(0.,1.-q.y*11./(1.02-q.x))*(1.-q.x);a=min(1.,s*1.3+pow(max(0.,1.-r*3.4),2.))*f;add=.5;}
 a*=vC.a;if(a<.004)discard;gl_FragColor=vec4(c*a,a*(1.-add));}` });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;
   }

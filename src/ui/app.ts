@@ -18,21 +18,23 @@ import type { PlayerSpec, WorldConfig } from '../game/world';
 import { h, cls } from './dom';
 import { icon } from './icons';
 import { btn, dialog, scoreboard } from './parts';
+import { GamepadInput } from '../controls/gamepad';
+import { Haptics } from '../controls/haptics';
 import { SCREENS, type ScreenName } from './screens';
 import { TIPS } from './copy';
 
 export interface Setup { mode: ModeId; arena: string; diff: Difficulty; boss: BossId; ladder: boolean }
 export interface Screen { el: HTMLElement; dispose?: () => void; back?: () => void }
 export class App {
-  store = new Store(); gfx!: Gfx; audio = new Audio(); controls!: Controls; portraits!: Portraits; stage!: Stage; match: Match | null = null; screen: ScreenName | '' = ''; setup: Setup = { mode: 'elim', arena: 'isles', diff: 'normal', boss: 'colossus', ladder: false }; private cur: Screen | null = null; private ui = h('div', { class: 'ui' }); private layer = h('div', { class: 'gamelayer' }); private modals = h('div', { class: 'modals' }); private toasts = h('div', { class: 'toasts', 'aria-live': 'polite' }); private loadEl: HTMLElement | null = null; private last = 0; private paused: HTMLElement | null = null; private score: HTMLElement | null = null; private scoreT = 0; private replay: (() => void) | null = null; private busy = false;
+  store = new Store(); haptics = new Haptics(); pad!: GamepadInput; gfx!: Gfx; audio = new Audio(); controls!: Controls; portraits!: Portraits; stage!: Stage; match: Match | null = null; screen: ScreenName | '' = ''; setup: Setup = { mode: 'elim', arena: 'isles', diff: 'normal', boss: 'colossus', ladder: false }; private cur: Screen | null = null; private ui = h('div', { class: 'ui' }); private layer = h('div', { class: 'gamelayer' }); private modals = h('div', { class: 'modals' }); private toasts = h('div', { class: 'toasts', 'aria-live': 'polite' }); private loadEl: HTMLElement | null = null; private last = 0; private paused: HTMLElement | null = null; private score: HTMLElement | null = null; private scoreT = 0; private replay: (() => void) | null = null; private busy = false;
   constructor(private root: HTMLElement, private canvas: HTMLCanvasElement) {}
   get save() { return this.store.data; }
   get settings(): Settings { return this.store.data.settings; }
 
   async start(boot: (k: number, s: string) => void): Promise<void> {
     boot(0.05, 'Opening your profile'); await this.store.open(); this.store.onError = m => this.toast(m, 'bad'); refresh(this.save); const s = this.settings;
-    this.gfx = new Gfx(this.canvas, s.tier === 'auto' ? guessTier() : s.tier); this.gfx.adaptive = s.adaptive; this.gfx.onLost = l => { if (l) this.toast('The graphics driver reset. Restoring the view.', 'bad'); }; this.audio.setVols(s.vols); this.controls = new Controls(this.canvas, { bindings: s.bindings, sens: s.sens, invert: s.invert, mouseFlight: s.mouseFlight }); this.controls.onAny = () => this.audio.unlock(); addEventListener('pointerdown', () => this.audio.unlock(), { capture: true }); addEventListener('keydown', () => this.audio.unlock(), { capture: true });
-    this.portraits = new Portraits(this.gfx); this.stage = new Stage(this.gfx); this.root.append(this.layer, this.ui, this.modals, this.toasts, h('div', { class: 'rotate' }, h('div', { html: icon('rotate') }), h('b', null, 'Turn your phone sideways'), h('p', null, 'Skybreak needs the wide view. Unlock rotation if the screen does not follow.'))); cls(document.documentElement, 'touch', this.controls.device === 'touch');
+    this.gfx = new Gfx(this.canvas, s.tier === 'auto' ? guessTier() : s.tier); this.gfx.adaptive = s.adaptive; this.gfx.onLost = l => { if (l) this.toast('The graphics driver reset. Restoring the view.', 'bad'); }; this.audio.setVols(s.vols); this.controls = new Controls(this.canvas, { bindings: s.bindings, sens: s.sens, invert: s.invert, mouseFlight: s.mouseFlight }); this.controls.onAny = () => this.audio.unlock(); this.gamepad(); addEventListener('pointerdown', () => this.audio.unlock(), { capture: true }); addEventListener('keydown', () => this.audio.unlock(), { capture: true });
+    this.portraits = new Portraits(this.gfx); this.stage = new Stage(this.gfx); this.root.append(this.layer, this.ui, this.modals, this.toasts, h('div', { class: 'rotate' }, h('div', { html: icon('rotate') }), h('b', null, 'Turn your phone sideways'), h('p', null, 'Skybreak needs the wide view. Unlock rotation if the screen does not follow.'))); this.device();
     boot(0.25, 'Raising the academy'); await new Promise(r => setTimeout(r, 0)); await this.stage.build(); boot(0.6, 'Sculpting fighters'); await this.stage.hero(this.save.char, loadout(this.save, this.save.char).skin); await this.portraits.get(this.save.char, loadout(this.save, this.save.char).skin); boot(0.95, 'Clearing for take-off'); this.stage.look('menu', 'flight'); this.stage.frame(0);
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!this.paused) this.pause(); this.audio.suspend(true); } else { this.last = performance.now(); this.audio.suspend(false); } });
     addEventListener('keydown', e => { if (e.key === 'Escape' && !this.match && !this.modals.children.length && !this.controls.capture) { this.cur?.back?.(); } });
@@ -41,17 +43,24 @@ export class App {
     this.audio.mood('menu'); if (this.store.health === 'recovered') this.toast('Your last save was damaged, so the previous good copy was restored.'); else if (this.store.health === 'fallback') this.toast('This browser limits storage. Progress is kept in a smaller backup.');
     this.go(this.save.seen.intro ? 'menu' : 'welcome'); this.last = performance.now(); requestAnimationFrame(this.loop); void (async () => { for (const f of FIGHTERS) await this.portraits.get(f.id, loadout(this.save, f.id).skin); })();
   }
+  private device(): void { const d = this.controls.device; cls(document.documentElement, 'touch', d === 'touch'); cls(document.documentElement, 'pad', d === 'pad'); }
+  private gamepad(): void {
+    const c = this.controls; this.pad = new GamepadInput(c, () => (this.modals.lastElementChild ?? (this.match ? this.layer : this.ui)) as HTMLElement, () => { (this.modals.lastElementChild ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); });
+    this.pad.bindings = this.settings.pad; c.padLabel = a => this.pad.label(a); this.haptics.on = this.settings.haptics; this.haptics.device = () => c.device; this.haptics.pad = () => this.pad.get();
+    c.onMode = () => this.device();
+    this.pad.onConnect = on => { if (on) this.toast('Gamepad connected.'); else if (c.device === 'pad' && this.match) { this.toast('Gamepad disconnected.', 'bad'); if (!this.paused) this.pause(); } if (this.screen === 'settings') this.refreshScreen(); };
+  }
   private loop = (now: number): void => {
     requestAnimationFrame(this.loop); const dt = Math.max(0, (now - this.last) / 1000); this.last = now; if (document.hidden || this.busy) return;
-    if (this.match) this.match.frame(dt); else this.stage.frame(Math.min(dt, 0.1)); this.gfx.tick(dt);
+    this.pad.poll(now); if (this.match) this.match.frame(dt); else this.stage.frame(Math.min(dt, 0.1)); this.gfx.tick(dt);
     if (this.score && (this.scoreT -= dt) < 0 && this.match) { this.scoreT = 0.5; this.score.replaceChildren(scoreboard(this.match.s.world, this.match.s.me, this.portraits)); }
   };
-  go(n: ScreenName, arg?: unknown): void { this.cur?.dispose?.(); this.screen = n; this.cur = SCREENS[n](this, arg); this.ui.replaceChildren(this.cur.el); this.ui.dataset.s = n; if (this.controls.device === 'key') setTimeout(() => this.cur?.el.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true }), 30); }
+  go(n: ScreenName, arg?: unknown): void { this.cur?.dispose?.(); this.screen = n; this.cur = SCREENS[n](this, arg); this.ui.replaceChildren(this.cur.el); this.ui.dataset.s = n; if (this.controls.device !== 'touch') setTimeout(() => this.cur?.el.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true }), 30); }
   refreshScreen(arg?: unknown): void { if (this.screen) this.go(this.screen, arg); }
   toast(t: string, k = ''): void { const e = h('div', { class: 'toast ' + k }, t); this.toasts.append(e); while (this.toasts.children.length > 3) this.toasts.firstChild!.remove(); setTimeout(() => e.remove(), 4600); }
   modal(e: HTMLElement): () => void { const f = document.activeElement as HTMLElement | null; this.modals.append(e); return () => { e.remove(); f?.focus?.(); }; }
   confirm(title: string, text: string, yes: string, on: () => void, danger = false): void { let close = (): void => {}; const d = dialog(title, [h('p', null, text)], [btn('Cancel', () => close(), 'ghost'), btn(yes, () => { close(); on(); }, danger ? 'danger' : 'go')], () => close()); close = this.modal(d); }
-  changed(): void { const s = this.settings; this.audio.setVols(s.vols); Object.assign(this.controls.o, { bindings: s.bindings, sens: s.sens, invert: s.invert, mouseFlight: s.mouseFlight }); this.gfx.adaptive = s.adaptive; if (!s.adaptive && this.gfx.scale < 1) { this.gfx.scale = 1; this.gfx.resize(); } this.match?.apply(s); this.store.save(); }
+  changed(): void { const s = this.settings; this.pad.bindings = s.pad; this.haptics.on = s.haptics; this.audio.setVols(s.vols); Object.assign(this.controls.o, { bindings: s.bindings, sens: s.sens, invert: s.invert, mouseFlight: s.mouseFlight }); this.gfx.adaptive = s.adaptive; if (!s.adaptive && this.gfx.scale < 1) { this.gfx.scale = 1; this.gfx.resize(); } this.match?.apply(s); this.store.save(); }
   setTier(): void { const s = this.settings; this.gfx.setTier(s.tier === 'auto' ? guessTier() : s.tier); this.store.save(); }
 
   // ---------------------------------------------------------------- loading
@@ -70,7 +79,7 @@ export class App {
   playLocal(): void { const c = this.config(), su = { ...this.setup }; this.replay = () => this.playLocal(); void this.run(new Session(c), MODES[su.mode].name, m => this.result(m, su.diff, su.ladder)); }
   async run(s: Session, title: string, over: (m: Match) => void, driver?: Driver): Promise<void> {
     if (this.busy) return; this.busy = true; const w = s.world, p = this.loading(title, w.boss ? BOSSES[w.boss.kind].name : w.arena.name, TIPS[Math.floor(Math.random() * TIPS.length)]!); this.end(); await new Promise(r => setTimeout(r, 30));
-    const m = new Match({ gfx: this.gfx, audio: this.audio, controls: this.controls, portraits: this.portraits, settings: this.settings, layer: this.layer }, s, { onOver: x => over(x), onPause: () => this.pause(), onScore: on => this.showScore(on), driver });
+    const m = new Match({ gfx: this.gfx, audio: this.audio, controls: this.controls, portraits: this.portraits, haptics: this.haptics, settings: this.settings, layer: this.layer }, s, { onOver: x => over(x), onPause: () => this.pause(), onScore: on => this.showScore(on), driver });
     try { this.cur?.dispose?.(); this.cur = null; this.screen = ''; this.ui.replaceChildren(); if (this.gfx.q.tier === 'low') this.stage.dispose(); await m.load(p); p(1, 'Final checks'); m.frame(0); await new Promise(r => setTimeout(r, 0)); this.match = m; this.last = performance.now(); } catch (e) { console.error(e); this.busy = false; this.unload(); this.toast('The match could not load. Check your connection and try again.', 'bad'); await this.home('menu'); return; }
     this.busy = false; this.unload(); this.skipper(m);
   }
@@ -89,7 +98,7 @@ export class App {
   pause(): void {
     const m = this.match; if (!m || m.ended || this.busy) return; if (this.paused) { this.resume(); return; } this.showScore(false); m.pause(true); const comp = m.s.world.match.mode !== 'training';
     const body = [comp ? scoreboard(m.s.world, m.s.me, this.portraits) : ''];
-    const d = dialog('Paused', body, [btn(comp ? 'Quit match' : 'Leave training', () => { if (!comp) { void this.home('training'); return; } this.confirm('Quit this match?', 'Progress from this match will not be saved.', 'Leave', () => void this.home('menu'), true); }, 'ghost'), btn('Settings', () => { d.hidden = true; let close = (): void => {}; const s = SCREENS.settings(this, { inMatch: true, done: () => { close(); d.hidden = false; s.dispose?.(); } }), box = h('div', { class: 'modal wide' }, s.el); close = this.modal(box); }), btn('Resume', () => this.resume(), 'go')], () => this.resume()); this.paused = d; this.modals.append(d);
+    const d = dialog('Paused', body, [btn(comp ? 'Quit match' : 'Leave training', () => { if (!comp) { void this.home('training'); return; } this.confirm('Quit this match?', 'Progress from this match will not be saved.', 'Leave', () => void this.home('menu'), true); }, 'ghost'), btn('Settings', () => { d.hidden = true; let close = (): void => {}; const s = SCREENS.settings(this, { inMatch: true, done: () => { close(); d.hidden = false; s.dispose?.(); } }), box = h('div', { class: 'modal wide', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Settings', on: { keydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && !this.controls.capture && !this.pad.capture) { e.stopPropagation(); s.back?.(); } } } }, s.el); close = this.modal(box); setTimeout(() => box.querySelector<HTMLElement>('.seg [aria-pressed="true"]')?.focus(), 0); }), btn('Resume', () => this.resume(), 'go')], () => this.resume()); this.paused = d; this.modals.append(d);
   }
   resume(): void { this.closePause(); this.match?.pause(false); }
 }
