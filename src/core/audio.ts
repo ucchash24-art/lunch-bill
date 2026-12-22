@@ -36,11 +36,11 @@ export class Audio {
   play(theme: Theme) { if (theme === this.theme) return; this.theme = theme; this.step = 0; if (this.ctx) this.next = Math.max(this.next, this.ctx.currentTime + 0.05); }
 
   /** Per-frame mix of the continuous layers */
-  update(o: { speed: number; threat: number; carve: number; air: boolean; barrel: number; under: boolean; quiet: boolean }) {
+  update(o: { speed: number; threat: number; carve: number; air: boolean; barrel: number; under: boolean; quiet: boolean; loom?: number }) {
     if (!this.ctx) return; const t = this.ctx.currentTime, set = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, 0.09);
     const q = o.quiet ? 0.5 : 1, mud = o.under ? 0.25 : 1;
     set(this.sea.g.gain, (0.17 + o.barrel * 0.16) * q); set(this.sea.f.frequency, (450 + o.speed * 14 + o.barrel * 500) * mud);
-    set(this.roarBed.g.gain, (0.3 + o.threat * 1.1 + o.barrel * 0.5) * q); set(this.roarBed.f.frequency, 95 + o.threat * 120);
+    set(this.roarBed.g.gain, (0.3 + o.threat * 1.1 + o.barrel * 0.5 + (o.loom ?? 0) ** 2 * 1.3) * q); set(this.roarBed.f.frequency, 95 + o.threat * 120 + (o.loom ?? 0) * 190);
     set(this.carve.g.gain, o.air || o.under || o.quiet ? 0 : 0.02 + Math.abs(o.carve) * 0.13); set(this.carve.f.frequency, 1900 + Math.abs(o.carve) * 1900);
     set(this.wind.g.gain, (o.air ? 0.2 : 0.03) + Math.max(0, o.speed - 40) * 0.004); set(this.wind.f.frequency, 600 + o.speed * 12);
     this.schedule();
@@ -55,7 +55,7 @@ export class Audio {
     const c = this.ctx!, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + a + d);
     this.env(g.gain, t, a, vol, d); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * 2, a + d + 0.1);
   }
-  fx(name: 'jump' | 'land' | 'trick' | 'pearl' | 'near' | 'boost' | 'stumble' | 'crash' | 'special' | 'ready' | 'slam' | 'zap' | 'warn' | 'dive' | 'ui' | 'hit' | 'win', v = 1) {
+  fx(name: 'jump' | 'land' | 'trick' | 'pearl' | 'near' | 'boost' | 'stumble' | 'crash' | 'special' | 'ready' | 'slam' | 'zap' | 'warn' | 'dive' | 'ui' | 'hit' | 'win' | 'smash', v = 1) {
     if (!this.ctx) return; const t = this.ctx.currentTime + 0.001, o = this.sfx;
     switch (name) {
       case 'jump': this.hiss('bandpass', 700, 2600, t, 0.02, 0.32, 0.4, o); break;
@@ -69,6 +69,7 @@ export class Audio {
       case 'special': this.tone('sine', 220, 28, t, 0.01, 1.5, 1, o); this.hiss('lowpass', 200, 4200, t, 0.18, 1.3, 0.9, o); this.tone('sawtooth', 55, 440, t, 0.2, 0.7, 0.18, o, 2400); break;
       case 'ready': [0, 7, 12].forEach((n, i) => this.tone('triangle', hz(67 + n), hz(67 + n), t + i * 0.08, 0.01, 0.5, 0.16, o)); break;
       case 'slam': this.tone('sine', 90, 24, t, 0.004, 0.9, 1.1, o); this.hiss('lowpass', 1800, 80, t, 0.01, 1.3, 1, o); break;
+      case 'smash': this.tone('sine', 150, 30, t, 0.003, 0.55 + v * 0.4, 0.95 * v, o); this.hiss('lowpass', 5200, 220, t, 0.004, 0.7 + v * 0.5, 1.1 * v, o, 0.5); this.hiss('highpass', 2400, 5200, t + 0.03, 0.02, 0.9, 0.35 * v, o); this.hiss('bandpass', 420, 140, t, 0.002, 0.3, 0.9 * v, o, 1.4); break;
       case 'zap': this.hiss('highpass', 1200, 3500, t, 0.002, 0.22, 0.8, o); this.tone('sawtooth', 900, 60, t, 0.002, 0.16, 0.4, o); this.hiss('lowpass', 900, 60, t + 0.05, 0.03, 1.7, 0.8, o); break;
       case 'warn': this.tone('square', 196, 185, t, 0.01, 0.16, 0.09, o, 900); this.tone('square', 196, 185, t + 0.2, 0.01, 0.16, 0.09, o, 900); break;
       case 'dive': this.hiss('lowpass', 1600, 160, t, 0.02, 0.7, 0.7, o); break;

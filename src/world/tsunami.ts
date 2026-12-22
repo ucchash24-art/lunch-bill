@@ -7,14 +7,21 @@ const PROFILE: [number, number][] = [
   [1.15, -0.1], [0.82, -0.02], [0.52, 0.06], [0.28, 0.19], [0.11, 0.37], [0.02, 0.57], [0.01, 0.75], [0.07, 0.9], [0.2, 0.99], [0.36, 1.0], [0.49, 0.93], [0.57, 0.81], [0.6, 0.68],
 ];
 
-function wallMaterial(env: Env, extra: Record<string, THREE.IUniform>, vertex: string) {
+export function wallMaterial(env: Env, extra: Record<string, THREE.IUniform>, vertex: string) {
   return new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { ...env.u, ...extra },
+    side: THREE.DoubleSide, uniforms: { ...env.u, uHole: { value: new THREE.Vector4() }, uFoot: { value: 0 }, ...extra },
     vertexShader: ENV_GLSL + `varying vec3 vP; varying vec2 vUv2; varying float vLip;` + vertex,
     fragmentShader: ENV_GLSL + WATER_GLSL + `
 varying vec3 vP; varying vec2 vUv2; varying float vLip;
-uniform float uAlpha;
+uniform float uAlpha; uniform vec4 uHole; uniform float uFoot;
 void main(){
+  float tear = 0.;
+  if(uFoot>0.){ float ft = vLip-uFoot*(texture2D(uTex, vP.xz*.07).a*.7+texture2D(uTex, vP.xz*.31).a*.45); if(ft<0.) discard; tear = smoothstep(.1,0.,ft)*.8; }
+  if(uHole.w>.5){
+    float hd = length((vP.xy-uHole.xy)*vec2(1.,1.15))+(texture2D(uTex, vP.xy*.06).a-.5)*uHole.z*1.1+(texture2D(uTex, vP.xy*.21).a-.5)*1.6;
+    if(hd<uHole.z) discard; tear += smoothstep(uHole.z+2.6,uHole.z,hd);
+    if(distance(cameraPosition,vP)<1.2+5.5*texture2D(uTex, vP.xy*.045+3.).a) discard;
+  }
   vec3 n = normalize(cross(dFdx(vP),dFdy(vP)));
   if(dot(n,cameraPosition-vP)<0.) n = -n;
   // water is dragged up the face and thrown over the lip
@@ -27,6 +34,7 @@ void main(){
   float lipF = smoothstep(.62,1.,vLip+(b.a-.5)*.5+(a.a-.5)*.45);
   foam += lipF*(.3+.95*smoothstep(.15,.8,g.r+g2.r*.6));               // broken lip
   foam += smoothstep(.2,.0,vLip+(b.a-.5)*.22)*(.35+.75*a.r+.3*b.r);     // boiling base
+  foam += tear*(.5+a.r);
   float thin = .12+.95*smoothstep(.22,.8,vLip)+(a.a-.5)*.5;
   vec3 c = shadeWater(vP, n, thin, foam, cameraPosition);
   c *= .5+.5*smoothstep(-.1,.45,vLip);

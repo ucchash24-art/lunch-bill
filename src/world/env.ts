@@ -7,11 +7,12 @@ export interface Mood {
   deep: string; glow: string; storm: number; lumen: number; fog: number; cloud: string;
 }
 export const MOODS = {
-  sunset: { zenith: '#17457f', horizon: '#f58a55', sun: '#ffb163', sunPower: 1, sunDir: [0.16, 0.13, -1], deep: '#032b3b', glow: '#16d9bd', storm: 0.15, lumen: 0, fog: 0.0016, cloud: '#ffb08a' },
-  dawn: { zenith: '#2c78b8', horizon: '#e8a988', sun: '#ffe2b8', sunPower: 0.62, sunDir: [-0.3, 0.3, -1], deep: '#02384f', glow: '#1fd8c0', storm: 0.05, lumen: 0, fog: 0.0013, cloud: '#ffffff' },
-  storm: { zenith: '#22323d', horizon: '#8ba3a6', sun: '#d6ece4', sunPower: 0.45, sunDir: [-0.2, 0.24, -1], deep: '#062a33', glow: '#36b8a6', storm: 1, lumen: 0, fog: 0.0029, cloud: '#54646b' },
-  night: { zenith: '#030a20', horizon: '#1d4a73', sun: '#a8d0ff', sunPower: 0.5, sunDir: [0.22, 0.3, -1], deep: '#010d1c', glow: '#1b9dff', storm: 0.2, lumen: 1, fog: 0.0019, cloud: '#24466b' },
-  abyss: { zenith: '#07020d', horizon: '#7a1c37', sun: '#ff5a5a', sunPower: 0.55, sunDir: [0, 0.17, -1], deep: '#0b0512', glow: '#e01f6d', storm: 0.8, lumen: 0.8, fog: 0.0024, cloud: '#3a1024' },
+  azure: { zenith: '#0f5fc4', horizon: '#a9d8f5', sun: '#fff1d6', sunPower: 0.72, sunDir: [0.24, 0.42, -1], deep: '#013a86', glow: '#18b0ff', storm: 0, lumen: 0, fog: 0.0011, cloud: '#ffffff' },
+  sunset: { zenith: '#17457f', horizon: '#f58a55', sun: '#ffb163', sunPower: 1, sunDir: [0.16, 0.13, -1], deep: '#022f6b', glow: '#1f9dff', storm: 0.15, lumen: 0, fog: 0.0016, cloud: '#ffb08a' },
+  dawn: { zenith: '#2c78b8', horizon: '#e8a988', sun: '#ffe2b8', sunPower: 0.62, sunDir: [-0.3, 0.3, -1], deep: '#023a7d', glow: '#24aeff', storm: 0.05, lumen: 0, fog: 0.0013, cloud: '#ffffff' },
+  storm: { zenith: '#22323d', horizon: '#8ba3a6', sun: '#d6ece4', sunPower: 0.45, sunDir: [-0.2, 0.24, -1], deep: '#062a52', glow: '#3a93d6', storm: 1, lumen: 0, fog: 0.0029, cloud: '#54646b' },
+  night: { zenith: '#030a20', horizon: '#1d4a73', sun: '#a8d0ff', sunPower: 0.5, sunDir: [0.22, 0.3, -1], deep: '#011233', glow: '#1b9dff', storm: 0.2, lumen: 1, fog: 0.0019, cloud: '#24466b' },
+  abyss: { zenith: '#07020d', horizon: '#7a1c37', sun: '#ff5a5a', sunPower: 0.55, sunDir: [0, 0.17, -1], deep: '#021750', glow: '#1a7dff', storm: 0.8, lumen: 0.8, fog: 0.0024, cloud: '#3a1024' },
 } satisfies Record<string, Mood>;
 export type MoodName = keyof typeof MOODS;
 
@@ -75,8 +76,8 @@ export class Env {
   readonly fill = new THREE.DirectionalLight(0xffffff, 1);
   readonly hemi = new THREE.HemisphereLight(0xffffff, 0x223344, 1);
   readonly fog = new THREE.FogExp2(0x000000, 0.002);
-  private from: Mood = MOODS.sunset;
-  private to: Mood = MOODS.sunset;
+  private from: Mood = MOODS.azure;
+  private to: Mood = MOODS.azure;
   private k = 1; private rate = 0.2;
   storm = 0;
   flash = 0;
@@ -87,7 +88,7 @@ export class Env {
       uTime: v(0), uTex: v(this.noise as THREE.Texture), uSunDir: v(new THREE.Vector3(0, 0.2, -1)), uSunCol: v(new THREE.Color()),
       uZenith: v(new THREE.Color()), uHorizon: v(new THREE.Color()), uDeep: v(new THREE.Color()), uGlow: v(new THREE.Color()), uCloud: v(new THREE.Color()),
       uStorm: v(0), uLumen: v(0), uFlash: v(0), uFog: v(0.002), uDist: v(0),
-      uW: v(sea.waves), uDents: v(sea.dents), uRidge: v(sea.ridge), uRing: v(sea.ring),
+      uW: v(sea.waves), uDents: v(sea.dents), uRidge: v(sea.ridge), uRing: v(sea.ring), uBreaks: v(sea.breaks),
     };
     this.sunLight.position.set(0, 1, -4); this.fill.position.set(-2, 4, 6);
     this.apply();

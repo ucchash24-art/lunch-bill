@@ -22,7 +22,7 @@ void main(){
   }
   float ab = r*(.004+.016*uRush+.02*uHurt);
   vec3 col = vec3(texture2D(tDiffuse,uv-c*ab).r, texture2D(tDiffuse,uv).g, texture2D(tDiffuse,uv+c*ab).b);
-  if(uRush>.02){ vec3 b = col; for(int i=1;i<6;i++) b += texture2D(tDiffuse, uv-c*float(i)*.022*uRush*smoothstep(.02,.3,r)).rgb; col = mix(col,b/6.,.85); }
+  if(uRush>.02){ vec3 b = col; float j = h(vUv*91.+uTime); for(int i=0;i<8;i++) b += texture2D(tDiffuse, uv-c*(float(i)+j)*.0125*uRush*smoothstep(.02,.3,r)).rgb; col = mix(col,b/9.,.9); }
   col = aces(col*uExposure);
   col = mix(vec3(dot(col,vec3(.3,.59,.11))), col, 1.12);
   col = mix(col, smoothstep(0.,1.,col), .22);
@@ -69,7 +69,10 @@ export class View {
   set exposure(e: number) { this.grade.uniforms.uExposure.value = e; this.renderer.toneMappingExposure = e; }
   /** Number of upcoming render calls to ignore, used when one frame needs several physics steps */
   skip = 0;
-  measure(ms: number) { if (this.allowAdaptive && this.adaptive.update(ms)) this.resize(); }
+  measure(ms: number) {
+    if (!this.allowAdaptive) return; if (this.adaptive.update(ms)) { this.resize(); return; }
+    const lower = ({ ultra: 'high', high: 'medium', medium: 'low' } as Partial<Record<Tier, Tier>>)[this.tier]; if (this.adaptive.stuck && lower) this.setTier(lower);
+  }
   render() {
     if (this.skip > 0) { this.skip--; return; }
     if (PRESETS[this.tier].post) { this.renderer.toneMapping = THREE.NoToneMapping; this.composer.render(); }

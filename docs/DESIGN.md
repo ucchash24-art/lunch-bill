@@ -22,3 +22,10 @@
 1. Ocean, surfer, camera, controls, spray, responsive rendering
 2. Endless mode: obstacles, scoring, combos, near misses, barrel, mega swell, audio, menus, saves
 3. Kraken  4. Leviathan, Storm King, The Abyss  5. Boss Rush, Expedition, cosmetics  6. Optimisation and polish
+
+## Revision 2: head-on waves
+- The tsunami still chases from behind, but the sea now runs at the player. Curling breakers roll in head-on every few seconds; they are never fatal. Boost smashes through, a late jump launches off the lip, a dive slips under, and riding in flat punches through at the cost of speed.
+- A hit is sold by several things at once: a torn hole in the wall, crown splashes, hit-stop, a camera punch, water on the lens, sound and rumble.
+- Water is blue in every mood. Skies carry the mood instead.
+- Controls: velocity-based steering with fast reversal, newest key wins, jump buffering and coyote time, variable jump height, tricks from the water, controller support.
+- The surfer is one sculpted, skinned mesh with springs for weight, instead of separate limbs.

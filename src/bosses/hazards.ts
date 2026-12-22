@@ -16,9 +16,9 @@ export class Hazards {
   }
   band(kind: 'jump' | 'dive', o: { from?: number; v?: number; wave?: boolean } = {}) {
     if (this.bands.length >= 2) return null;
-    const b: Band = { z: o.from ?? -130, v: o.v ?? 52, kind, done: false, wave: o.wave ?? false, warned: false }; this.bands.push(b); this.audio.fx('warn'); return b;
+    const b: Band = { z: o.from ?? -130, v: o.v ?? 52, kind, done: false, wave: o.wave ?? false, warned: false }; if (b.wave) this.w.breakers.spawn(b.z, 7.5, { v: b.v, fixed: true }); this.bands.push(b); this.audio.fx('warn'); return b;
   }
-  clear() { this.lanes = []; this.bands = []; this.push(); this.w.sea.ridge.y = 0; }
+  clear() { this.lanes = []; this.bands = []; this.push(); this.w.breakers.clear(true); }
   get busy() { return this.lanes.length > 0 || this.bands.length > 0; }
   update(dt: number) {
     const p = this.w.player, S = this.w.spray, up = p.y - p.surface();
@@ -38,7 +38,7 @@ export class Hazards {
     this.lanes = this.lanes.filter(l => l.fade > 0);
     for (const b of this.bands) {
       const before = b.z; b.z += b.v * dt;
-      if (b.wave) this.w.sea.ridge.set(b.z - 4, 5 * Math.min(1, (b.z + 135) / 40), 1 / 11, 0);
+      
       if (!b.warned && b.z > -b.v * 1.05) { b.warned = true; this.hint(b.kind); }
       if (b.kind === 'jump') for (let i = 0; i < 3; i++) { const x = (Math.random() * 2 - 1) * 28; S.emit({ x, y: this.w.sea.height(x, b.z), z: b.z, n: 1, vy: 5, vz: b.v * 0.5, spread: 1.5, size: 0.8, life: 0.45, box: 0.4, color: b.wave ? '#ffffff' : '#8fd4ff', glow: b.wave ? 0 : 0.8 }); }
       if (!b.done && before < 0 && b.z >= 0) {
@@ -46,11 +46,12 @@ export class Hazards {
         if (safe) this.dodged(b.kind); else this.hurt(b.kind === 'jump' ? 'wave' : 'sweep', false);
       }
     }
-    this.bands = this.bands.filter(b => { const live = b.z < 30; if (!live && b.wave) this.w.sea.ridge.y = 0; return live; });
+    this.bands = this.bands.filter(b => { const live = b.z < 30; return live; });
     this.push();
   }
   private push() {
     const L = this.w.ocean.u.uLane.value as THREE.Vector4[], B = this.w.ocean.u.uBand.value as THREE.Vector4[];
+    this.w.ocean.u.uTele.value = this.lanes.length + this.bands.length > 0 ? 1 : 0;
     L.forEach((v, i) => { const l = this.lanes[i]; if (!l) v.set(0, 1, 0, 0); else { const k = l.t / l.delay; v.set(l.x, l.half, l.fired ? l.fade * 1.6 : 0.3 + 0.7 * k * (0.75 + 0.25 * Math.sin(l.t * (10 + k * 20))), l.electric ? 1 : 0); } });
     B.forEach((v, i) => { const b = this.bands[i]; if (!b) v.set(0, 1, 0, 0); else v.set(b.z, 2.6, b.kind === 'dive' ? 0.9 : 1.1, b.kind === 'dive' ? 0 : b.wave ? 0 : 1); });
   }

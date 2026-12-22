@@ -1,4 +1,4 @@
-/** Keyboard and touch input. Touch has no on-screen stick: dragging moves the surfer, flicks trigger actions. */
+/** Keyboard, touch and gamepad input. Touch has no on-screen stick: dragging moves the surfer, flicks trigger actions. */
 export type Action = 'jump' | 'dive' | 'spinL' | 'spinR' | 'flip' | 'special' | 'pause' | 'boost';
 const STEER_L = ['KeyA', 'ArrowLeft'], STEER_R = ['KeyD', 'ArrowRight'];
 
@@ -7,7 +7,7 @@ export class Input {
   sensitivity = 1;
   onAction: (a: Action) => void = () => {};
   onFirstGesture: () => void = () => {};
-  private keys = new Set<string>();
+  private keys = new Set<string>(); private lastSide = 0; private pad = { x: 0, boost: false, jump: false, was: [] as boolean[] };
   /** Metres moved by dragging since the last read, or null when no finger is down */
   private drag = 0; dragging = false;
   private finger: { id: number; x: number; y: number; lx: number; ly: number; lt: number; t0: number; fx: number; fy: number; ft: number; flicked: boolean } | null = null;
@@ -20,7 +20,7 @@ export class Input {
       if (e.repeat) { if (this.enabled && /Arrow|Space/.test(e.code)) e.preventDefault(); return; }
       if (e.code === 'Escape' || e.code === 'KeyP') { this.onAction('pause'); return; }
       if (!this.enabled) return;
-      this.keys.add(e.code); this.touch = false;
+      this.keys.add(e.code); this.touch = false; if (STEER_L.includes(e.code)) this.lastSide = -1; if (STEER_R.includes(e.code)) this.lastSide = 1;
       const a = ({ Space: 'jump', KeyW: 'jump', ArrowUp: 'jump', KeyS: 'dive', ArrowDown: 'dive', KeyQ: 'spinL', KeyE: 'flip', KeyF: 'special' } as Record<string, Action>)[e.code];
       if (a) this.onAction(a);
       if (/Arrow|Space|Shift/.test(e.code)) e.preventDefault();
@@ -49,7 +49,7 @@ export class Input {
     const unit = Math.min(innerWidth, innerHeight);
     this.flick(f, t, e.timeStamp);
     if (Math.abs(t.clientX - f.x) > 6) this.dragging = true;
-    if (this.dragging) this.drag += ((t.clientX - f.lx) / unit) * 34 * this.sensitivity;
+    if (this.dragging) this.drag += ((t.clientX - f.lx) / unit) * 38 * this.sensitivity;
     f.lx = t.clientX; f.ly = t.clientY; f.lt = e.timeStamp;
   }
   /** A flick is measured over a short sliding window so it works mid-drag. Uses event times, so slow frames cannot swallow it. */
@@ -69,8 +69,20 @@ export class Input {
       if (n - this.lastTap < 340) { this.onAction('boost'); this.lastTap = 0; } else this.lastTap = n;
     }
   }
-  get steer() { const k = this.keys, h = (l: string[]) => l.some(c => k.has(c)); return (h(STEER_R) ? 1 : 0) - (h(STEER_L) ? 1 : 0); }
-  get boostHeld() { return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'); }
+  /** -1..1. With both directions held the newest press wins, so quick reversals never stall. */
+  get steer() { const k = this.keys, h = (l: string[]) => l.some(c => k.has(c)), L = h(STEER_L), R = h(STEER_R); return L && R ? this.lastSide : R ? 1 : L ? -1 : this.pad.x; }
+  get boostHeld() { return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.pad.boost; }
+  /** Holding jump gives full height. Swipes have no hold, so they always jump high. */
+  get jumpHeld() { return this.touch || this.pad.jump || ['Space', 'KeyW', 'ArrowUp'].some(c => this.keys.has(c)); }
+  /** Call once per frame: standard-layout controllers */
+  poll() {
+    const g = navigator.getGamepads?.()?.find(p => p?.connected && p.mapping === 'standard'); if (!g) { this.pad.x = 0; this.pad.boost = this.pad.jump = false; return; }
+    const v = g.axes[0], m = Math.min(1, Math.max(0, (Math.abs(v) - 0.12) / 0.8)), d = (i: number) => !!g.buttons[i]?.pressed; this.pad.x = d(14) ? -1 : d(15) ? 1 : Math.sign(v) * m ** 1.3;
+    const now = [0, 1, 2, 3, 4, 5, 9].map(d), hit = (i: number) => now[i] && !this.pad.was[i]; if (now.some(Boolean) || m > 0.2) this.touch = false;
+    this.pad.boost = g.buttons[7]?.value > 0.3 || g.buttons[6]?.value > 0.3; this.pad.jump = now[0]; const acts: [number, Action][] = [[0, 'jump'], [1, 'dive'], [2, 'spinL'], [3, 'special'], [4, 'spinL'], [5, 'flip']];
+    if (hit(6)) this.onAction('pause'); if (this.enabled) for (const [i, a] of acts) if (hit(i)) this.onAction(a); this.pad.was = now;
+  }
+  rumble(strong: number, ms: number) { if (this.touch) navigator.vibrate?.(ms * 0.5); else void navigator.getGamepads?.()?.find(p => p?.connected)?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: strong * 0.6 })?.catch(() => {}); }
   takeDrag() { const d = this.drag; this.drag = 0; return d; }
   clear() { this.keys.clear(); this.drag = 0; this.finger = null; this.dragging = false; }
 }

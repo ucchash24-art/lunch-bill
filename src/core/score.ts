@@ -1,7 +1,7 @@
 /** Score, combo and special-charge rules. Pure logic. */
 export const MAX_MULT = 10, COMBO_TIME = 5;
 export class Score {
-  points = 0; mult = 1; timer = 0; best = 1; charge = 0; tricks = 0; nears = 0; pearls = 0;
+  points = 0; mult = 1; timer = 0; best = 1; charge = 0; tricks = 0; nears = 0; pearls = 0; smashes = 0;
   /** Score an action: banks points at the current multiplier, then raises it */
   action(base: number, charge = 0): number {
     const got = Math.round(base * this.mult); this.points += got;

@@ -24,7 +24,7 @@ export class Spray {
       uniforms: { ...env.u, uNow: { value: new THREE.Vector2() }, uScale: this.uScale },
       vertexShader: ENV_GLSL + `
 attribute vec4 aVel, aLife, aCol; uniform vec2 uNow; uniform float uScale;
-varying float vK, vSeed; varying vec4 vCol; varying vec3 vP;
+varying float vK, vSeed, vPx; varying vec4 vCol; varying vec3 vP;
 void main(){
   float t = uNow.x-aLife.x, k = t/aLife.y; vK = k; vCol = aCol; vSeed = fract(aLife.x*7.31+aVel.x*3.17);
   if(k<0.||k>1.){ gl_Position = vec4(2.,2.,2.,1.); gl_PointSize = 0.; return; }
@@ -32,18 +32,20 @@ void main(){
   vP = position+aVel.xyz*drag+vec3(0.,-.5*aVel.w*t*t, uNow.y-aLife.w);
   vec4 mv = viewMatrix*vec4(vP,1.);
   gl_Position = projectionMatrix*mv;
-  gl_PointSize = min(aLife.z*(.5+1.6*k)*uScale/max(-mv.z,.4), 260.);
+  gl_PointSize = min(aLife.z*(.5+1.6*k)*uScale/max(-mv.z,.4), 220.); vPx = smoothstep(uScale*.05,uScale*.32,gl_PointSize); vCol.a = aCol.a;
 }`,
       fragmentShader: ENV_GLSL + `
-varying float vK, vSeed; varying vec4 vCol; varying vec3 vP;
+varying float vK, vSeed, vPx; varying vec4 vCol; varying vec3 vP;
 void main(){
   vec2 q = gl_PointCoord-.5; float r = length(q)*2.; if(r>1.) discard;
-  float n = texture2D(uTex, gl_PointCoord*.24+vSeed*vec2(7.,3.)+vK*.05).a;
-  float a = smoothstep(1.,.15,r+(n-.5)*1.3)*(1.-vK)*smoothstep(0.,.05,vK);
+  // shreds of water that erode as they age, rather than soft puffs that fade
+  vec2 su = gl_PointCoord*.3+vSeed*vec2(7.,3.); float n = texture2D(uTex, su).a*.65+texture2D(uTex, su*2.7+vK*.1).a*.45;
+  float a = smoothstep(0.,.16,n*1.5-.12-r*.85-vK*.62-vPx*(.1+.9*texture2D(uTex, su*6.).a-.35))*smoothstep(1.,.8,vK)*mix(1.,.55,vPx);
   vec3 lit = vCol.rgb*(uHorizon*.45+uZenith*.6+uSunCol*(.35+.5*pow(max(dot(normalize(vP-cameraPosition),uSunDir),0.),4.))+.16+uFlash);
+  lit *= .72+.5*texture2D(uTex, su*3.+.4).a+.12*(.5-gl_PointCoord.y); lit = mix(lit, dot(lit,vec3(.33))*vec3(.92,1.02,1.12), .55);
   lit = mix(lit, lit+uGlow*.5, uLumen*.5);
   vec3 c = mix(lit, vCol.rgb*2.2, vCol.a);
-  a *= mix(.62, .95, vCol.a);
+  a *= mix(.8, .95, vCol.a);
   gl_FragColor = vec4(c, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

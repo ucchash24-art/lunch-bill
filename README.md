@@ -1,6 +1,6 @@
 # Tsunami: Break the Deep
 
-A 3D arcade surfing game for desktop and mobile browsers. Outrun a tsunami, ride barrels, launch off mega swells and fight four sea monsters. TypeScript, Vite, Three.js and custom GLSL; every model, texture and sound is generated in code.
+A 3D arcade surfing game for desktop and mobile browsers. Outrun a tsunami, smash head-on through incoming breakers, ride barrels, launch off mega swells and fight four sea monsters. TypeScript, Vite, Three.js and custom GLSL; every model, texture and sound is generated in code.
 
 ```
 npm install
@@ -9,18 +9,18 @@ npm run build    # type-check and build to dist/
 npm test         # physics, scoring, collision and save tests
 ```
 
-| | Keyboard | Touch |
-|---|---|---|
-| Steer | A D / arrows | Drag |
-| Jump / dive | Space / S | Swipe up / down |
-| Boost | Hold Shift | Double tap |
-| Spin / flip (in the air) | Q / E | Flick sideways / up |
-| Break the Deep | F | Two-finger tap |
-| Pause | Esc | Pause button |
+| | Keyboard | Controller | Touch |
+|---|---|---|---|
+| Steer | A D / arrows | Left stick | Drag |
+| Jump / dive | Space / S | A / B | Swipe up / down |
+| Boost | Hold Shift | Right trigger | Double tap |
+| Spin / flip | Q / E | X / right bumper | Flick sideways / up |
+| Break the Deep | F | Y | Two-finger tap |
+| Pause | Esc | Menu | Pause button |
 
 ## Layout
 - `src/world` sea height field (shared by GLSL and TypeScript), sky, ocean, tsunami, barrel, spray, obstacles
-- `src/player` surf physics (no rendering) and the IK-posed surfer
+- `src/player` surf physics (no rendering) and the sculpted, skinned, IK-posed surfer (`sculpt.ts` meshes it at load)
 - `src/bosses` boss base class, telegraphed hazards, and the four bosses
 - `src/game` rules (`game.ts`), pacing (`director.ts`) and the level scripts as data (`script.ts`)
 - `src/core` renderer, camera, input, audio, quality tiers, saves

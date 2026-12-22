@@ -13,6 +13,8 @@ vec3 shadeWater(vec3 wp, vec3 n, float thin, float foam, vec3 cam){
   float fres = .02+.98*pow(1.-nv,5.);
   vec3 r = reflect(-v,n); r.y = abs(r.y)+.02;
   vec3 refl = skyBase(normalize(r));
+  // water filters what it reflects: keep the brightness of the sky, pull the hue to blue
+  refl = mix(refl, dot(refl,vec3(.3,.55,.15))*vec3(.1,.7,1.75), .9);
   float back = pow(max(dot(-v,uSunDir),0.),3.);
   vec3 lightCol = uHorizon*.35+uSunCol*.75+uZenith*.4+uFlash*.4;
   vec3 body = uDeep*(.55+.6*lightCol);
@@ -22,7 +24,7 @@ vec3 shadeWater(vec3 wp, vec3 n, float thin, float foam, vec3 cam){
   vec3 c = mix(body, refl, fres*.9);
   float spec = max(dot(normalize(r),uSunDir),0.);
   c += uSunCol*(pow(spec,420.)*7.+pow(spec,60.)*.45)*(1.-uStorm*.6);
-  vec3 fc = uHorizon*.33+uZenith*.55+vec3(.16,.19,.21)*(1.-uLumen*.6)+uSunCol*(.28+.45*max(dot(n,uSunDir),0.))+uFlash*.3;
+  vec3 fc = dot(uHorizon,vec3(.33))*vec3(.3,.36,.42)+uHorizon*.08+uZenith*.45+vec3(.2,.24,.28)*(1.-uLumen*.6)+uSunCol*(.28+.45*max(dot(n,uSunDir),0.))+uFlash*.3;
   fc = mix(fc, uGlow*1.5+fc*.4, uLumen*.55);
   return mix(c, fc, clamp(foam,0.,1.));
 }`;
@@ -37,7 +39,7 @@ export class Ocean {
   constructor(env: Env) {
     const v = <T>(value: T) => ({ value });
     this.u = {
-      ...env.u, uWake: v(this.wakeTex), uWakeOff: v(0), uShade: v(0),
+      ...env.u, uWake: v(this.wakeTex), uWakeOff: v(0), uShade: v(0), uTele: v(0), uShadow: v(new THREE.Vector3()),
       // boss telegraphs. x-lanes: x, half width, strength, kind(0 slam,1 electric). bands: z, half depth, strength, kind
       uLane: v(Array.from({ length: LANES }, () => new THREE.Vector4(0, 1, 0, 0))),
       uBand: v([new THREE.Vector4(0, 1, 0, 0), new THREE.Vector4(0, 1, 0, 0)]),
@@ -61,7 +63,7 @@ void main(){
 }`,
       fragmentShader: ENV_GLSL + SEA_GLSL + WATER_GLSL + `
 varying vec3 vP; varying float vFoam;
-uniform sampler2D uWake; uniform float uWakeOff, uShade;
+uniform sampler2D uWake; uniform float uWakeOff, uShade, uTele; uniform vec3 uShadow;
 uniform vec4 uLane[${LANES}]; uniform vec4 uBand[2];
 void main(){
   vec2 p = vP.xz; float d = distance(vP,cameraPosition);
@@ -97,8 +99,10 @@ void main(){
   vec3 col = shadeWater(vP, n, thin, foam, cameraPosition);
   col += uGlow*uLumen*(foam*.35+pow(cells,3.)*.25*near);
   col += uGlow*abs(uRing.w)*.6*exp(-pow((distance(p,uRing.xy)-uRing.z)/3.5,2.));
+  // surfer's shadow: also shows where a jump will land
+  { vec2 q = (p-vec2(uShadow.x,.15+uShadow.y*.12))/vec2(.55+uShadow.y*.07,1.35+uShadow.y*.07); col *= 1.-uShadow.z*.62*smoothstep(1.,.25,length(q)); }
   // boss telegraphs
-  for(int i=0;i<${LANES};i++){ vec4 l = uLane[i]; if(l.z<=0.) continue;
+  if(uTele>.5){ for(int i=0;i<${LANES};i++){ vec4 l = uLane[i]; if(l.z<=0.) continue;
     float e = abs(p.x-l.x)/l.y, in1 = smoothstep(1.,.9,e)*smoothstep(-150.,-90.,p.y)*smoothstep(14.,5.,p.y);
     float stripe = .35+.65*smoothstep(.4,.6,fract((p.y+abs(p.x-l.x))*.12+uTime*2.2));
     vec3 lc = l.w<.5 ? vec3(1.,.16,.07) : vec3(.45,.8,1.);
@@ -108,7 +112,7 @@ void main(){
     float e = abs(p.y-l.x)/l.y, in1 = smoothstep(1.,.7,e)*smoothstep(34.,26.,abs(p.x));
     float arc = pow(1.-abs(texture2D(uTex, vec2(p.x*.05, uTime*1.3+p.y*.05)).a-.5)*2.,9.);
     col += (l.w<.5 ? vec3(1.,.2,.08) : vec3(.4,.75,1.)*(1.+arc*5.))*in1*l.z*.8;
-  }
+  } }
   col *= 1.-.5*uShade*smoothstep(-46.,24.,p.y);
   gl_FragColor = vec4(applyFog(col,vP,cameraPosition),1.);
   finish
