@@ -29,15 +29,17 @@ float waveEdge(vec3 p){float d=length(p-uWaveAt)-uWave;return uWaveOn*exp(-d*d/(
 vec3 waveCol(){return mix(vec3(.30,.85,1.5),vec3(1.6,.80,.32),uDayNow);}
 // 0 cliff road (sea left, rock right), 1 town, 2 bridge, 3 tunnel
 float segAt(float s){for(int i=0;i<4;i++)if(s>=uSeg[i].x&&s<uSeg[i].y)return uSeg[i].z;return 1.;}
+// How close the road is to a tunnel mouth: headlands climb out of the sea to meet the portal.
+float mouth(float s){for(int i=0;i<4;i++)if(s>=uSeg[i].x&&s<uSeg[i].y)return max(smoothstep(uSeg[i].y-130.,uSeg[i].y-14.,s),smoothstep(uSeg[i].x+110.,uSeg[i].x+10.,s));return 0.;}
 float terrainH(float x,float s){
   float g=segAt(s),a=abs(x)-10.6,sd=sign(x);if(a<-.3&&g<2.5)return -.7;vec4 n=textureLod(uNoise,vec2(s*.0042+sd*.31,x*.0052),0.),m=textureLod(uNoise,vec2(s*.021,x*.026+.4),0.);
   float crag=(m.r-.5)*9.+(m.g-.5)*2.4;
   float up=smoothstep(1.5,8.+9.*n.r,a);float hill=up*(7.+30.*n.r)+max(a-9.,0.)*(.30+.55*n.a)+crag*up;
   float down=smoothstep(.6,13.+12.*n.a,a);float shore=-.35-down*27.+crag*down*1.3;
-  if(g<.5)return sd>0.?hill:shore;
+  if(g<.5)return sd>0.?hill:mix(shore,mix(hill,-30.,smoothstep(40.,190.,a)),mouth(s));
   if(g<1.5)return sd>0.?-.4+max(a-46.,0.)*(.5+.4*n.r)+crag*smoothstep(46.,60.,a)*.6:-.4-smoothstep(38.,62.,a)*24.;
-  if(g<2.5)return -46.;
-  return 9.5+max(0.,14.*n.r+a*.55)*step(-1.,a)+crag*.55+5.;
+  if(g<2.5)return mix(-46.,mix(hill-1.,-30.,smoothstep(50.,200.,a)),mouth(s));
+  float t=14.5+max(0.,14.*n.r+a*.55)*step(-1.,a)+crag*.55;return sd<0.?mix(t,-30.,smoothstep(50.,220.,a)):t;
 }
 vec3 skyBase(vec3 d,float day){
   float h=max(d.y,0.);vec2 z=normalize(d.xz+1e-4);
@@ -51,7 +53,7 @@ vec3 skyBase(vec3 d,float day){
 }
 // A dense far city across the water at night; ranges of blue headlands by day.
 vec3 skyline(vec3 d,float day,vec3 c){
-  float az=atan(d.x,-d.z)+uHead,h=d.y;if(h>.36||h<-.02)return c;vec3 rim=skyBase(normalize(vec3(d.x,.02,d.z)),day);
+  float az=atan(d.x,-d.z),h=d.y;az=(abs(az)>1.5708?sign(az)*3.14159-az:az)+uHead;if(h>.36||h<-.02)return c;vec3 rim=skyBase(normalize(vec3(d.x,.02,d.z)),day);
   vec3 a=c,b=c;
   if(day<.99)for(int i=3;i>=0;i--){float f=float(i),N=46.+f*24.,x=az*N+f*9.7,k=floor(x),w=fract(x);float mass=texture2D(uNoise,vec2(az*.35+f*.21,.37)).r;
     float top=(.016+f*.012)+(.085+f*.028)*pow(h11(k*1.7+f*37.),1.7)*smoothstep(.30,.62,mass)*1.35;float in1=step(.05,w)*step(w,.95);float spire=step(.86,h11(k*5.3+f))*step(abs(w-.5),.035)*.02;
@@ -99,11 +101,11 @@ vec3 cityLight(vec3 p,vec3 n,vec3 v,vec3 alb,float rough,float metal,float day){
   if(day>.01){ // golden hour: one low sun, cool sky fill, warm bounce off the road
     float nl=max(dot(n,uSun),0.);float sh=nl>.0?sunShadow(p,n):0.;sh*=1.-uTunnel;vec3 fill=mix(vec3(.30,.205,.14),vec3(.40,.52,.74),up)*(.66+.34*up);fill+=vec3(.30,.16,.07)*max(dot(n,normalize(vec3(-uSun.x,.0,-uSun.z))),0.)*.35;
     vec3 b=alb*fill*(1.-metal*.45)*.78+vec3(1.,.585,.285)*brdf(n,v,uSun,alb,rough,metal)*7.6*sh;b*=mix(1.,.10,uTunnel);
-    if(uTunnel>.01){for(int i=0;i<2;i++){vec3 L=vec3(i==0?-2.6:2.6,6.6,p.z)-p;float d2=dot(L,L);b+=uTunnel*vec3(1.,.62,.26)*brdf(n,v,L/sqrt(d2),alb,rough,metal)*(180./(d2+30.));}}
+    if(uTunnel>.01){for(int i=0;i<2;i++){vec3 L=vec3(i==0?-2.6:2.6,6.6,p.z)-p;float d2=dot(L,L);b+=uTunnel*vec3(1.,.62,.26)*brdf(n,v,L/sqrt(d2),alb,rough,metal)*(62./(d2+30.));}}
     c+=b*day;}
   for(int i=0;i<4;i++){vec3 L=uPt[i].xyz-p;float d2=dot(L,L);if(d2<uPt[i].w*uPt[i].w){float w=1.-sqrt(d2)/uPt[i].w;c+=uPc[i]*brdf(n,v,normalize(L),alb,rough,metal)*w*w*(30./(d2*.4+5.));}}
-  float hl=uHeadlight*max(1.-day,uTunnel);if(hl>.01){vec3 H=vec3(uCarX.x,uCarX.y+.75,-2.1)-p;if(H.z>0.){float d=length(H);vec3 l=H/d;vec2 q=l.xy/max(l.z,.05);c+=vec3(1.,.95,.86)*brdf(n,v,l,alb,max(rough,.35),metal)*exp(-pow(abs(q.x)*3.1,2.))*exp(-pow((q.y-.02)*7.5,2.))*hl*420./(d*d*.35+190.)*smoothstep(150.,40.,d);}}
-  float fr=pow(1.-max(dot(n,v),0.),5.);vec3 f0=mix(vec3(.04),alb,metal);c+=envAt(p,reflect(-v,n),rough,day)*(f0+(1.-f0)*fr*(1.-rough*.6))*(1.-rough*.8);
+  float hl=uHeadlight*max(1.-day,uTunnel);if(hl>.01){vec3 H=vec3(uCarX.x,uCarX.y+.75,-2.1)-p;if(H.z>0.){float d=length(H);vec3 l=H/d;vec2 q=l.xy/max(l.z,.05);c+=vec3(1.,.95,.86)*brdf(n,v,l,alb,max(rough,.5),metal)*exp(-pow(abs(q.x)*3.1,2.))*exp(-pow((q.y-.02)*7.5,2.))*hl*330./(d*d*.35+190.)*smoothstep(150.,40.,d);}}
+  float fr=pow(1.-max(dot(n,v),0.),5.);vec3 f0=mix(vec3(.04),alb,metal);c+=envAt(p,reflect(-v,n),rough,day)*(1.-.88*uTunnel*day)*(f0+(1.-f0)*fr*(1.-rough*.6))*(1.-rough*.8);
   return c;
 }
 `;

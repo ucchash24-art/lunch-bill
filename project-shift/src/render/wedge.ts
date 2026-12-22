@@ -25,7 +25,7 @@ export function buildWedge(): Record<string, THREE.BufferGeometry> {
   };
   const tumble = (y: number) => (y > 0.62 ? 1 - (y - 0.62) * 0.24 : y < 0.4 ? 1 - (0.4 - y) * 0.22 : 1);
   slab('paint', [[-2.2, 0.2], [-2.3, 0.3], [-2.28, 0.42], [-2.0, 0.52], [-1.35, 0.70], [-0.78, 0.80], [0.3, 0.83], [0.95, 0.90], [1.55, 0.945], [2.18, 0.93], [2.24, 0.88], [2.14, 0.40], [2.0, 0.27], [1.8, 0.2]], 1.0, 0.045, tumble, true);
-  box('dark', 1.62, 0.5, 4.1, 0, 0.42, -0.02); box('trim', 1.9, 0.08, 4.3, 0, 0.2, 0);
+  box('dark', 1.62, 0.5, 2.95, 0, 0.42, 0.56); box('dark', 1.62, 0.26, 1.2, 0, 0.32, -1.4); box('trim', 1.9, 0.08, 4.3, 0, 0.2, 0);
   // Greenhouse: glass wedge, paint roof and buttresses running back to the tail.
   slab('glass', [[-1.0, 0.76], [-0.2, 1.11], [0.62, 1.12], [1.05, 0.98], [1.05, 0.8]], 0.80, 0.03, y => 1 - Math.max(0, y - 0.8) * 0.62, false, 4);
   slab('paint', [[-0.27, 1.085], [-0.18, 1.135], [0.6, 1.145], [0.7, 1.10]], 0.655, 0.02, () => 1, false, 3);
@@ -56,7 +56,7 @@ export function buildWedge(): Record<string, THREE.BufferGeometry> {
 /** The tall blade that sits over the tail, by size. */
 export function buildWing(kind: 1 | 2): Record<string, THREE.BufferGeometry> {
   const w = kind === 2 ? 2.0 : 1.94, y = kind === 2 ? 1.30 : 1.17, g: THREE.BufferGeometry[] = [], P = new THREE.Shape(); P.moveTo(-0.2, 0); P.quadraticCurveTo(-0.1, 0.045, 0.2, 0.05); P.lineTo(0.2, 0.035); P.quadraticCurveTo(0, 0.0, -0.2, 0);
-  const blade = new THREE.ExtrudeGeometry(P, { depth: w, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(w / 2, y, 1.98).toNonIndexed(); g.push(blade);
+  const blade: THREE.BufferGeometry = new THREE.ExtrudeGeometry(P, { depth: w, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(w / 2, y, 1.98); g.push(blade);
   for (const s of [-1, 1]) g.push(new THREE.BoxGeometry(0.03, 0.2, 0.46).translate(s * w / 2, y - 0.03, 1.98).toNonIndexed(), new THREE.BoxGeometry(0.035, y - 0.9, 0.2).rotateX(0.18).translate(s * 0.62, (y + 0.92) / 2, 1.9).toNonIndexed());
   for (const q of g) { q.deleteAttribute('uv'); q.computeVertexNormals(); } return { trim: mergeGeometries(g)! };
 }

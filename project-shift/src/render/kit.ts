@@ -34,9 +34,9 @@ void main(){
     if(m>2.5||uDepth>.5)discard;
     float z=-vP.z;if(uMirror>.5||z>210.||z<-3.)discard;
     float f=pow(1.-abs(dot(n,v)),1.6)*(n.y>.95?.12:1.);float line=step(.70,fract(vP.y*3.2-uTime*.8));
-    float a=(f*.8+line*.18+.03)*smoothstep(210.,120.,z)*smoothstep(5.,20.,z);vec2 q=floor(mod(gl_FragCoord.xy,4.));
+    float up=smoothstep(.85,.96,abs(n.y));float a=(f*.8+line*.18+.03)*mix(1.,.30,up)*smoothstep(210.,120.,z)*smoothstep(5.,20.,z);vec2 q=floor(mod(gl_FragCoord.xy,4.));
     float bayer=fract(q.x*.5+q.y*.75+floor(q.x*.5)*.125+floor(q.y*.5)*.3125);if(a<=bayer+.02)discard;
-    vec3 g=mix(vec3(1.9,.80,.22),vec3(.25,1.2,1.9),uDayNow);gl_FragColor=vec4(g*(.4+f*.9),1.);return;
+    vec3 g=mix(vec3(1.9,.80,.22),vec3(.25,1.2,1.9),uDayNow);gl_FragColor=vec4(g*(.4+f*.9)*mix(1.,.45,up),1.);return;
   }
   if(uDepth>.5){gl_FragColor=vec4(1.);return;}
   float rough=vMat.x,metal=vMat.y,e=vMat.z;vec3 alb=vCol;
@@ -46,12 +46,12 @@ void main(){
     vec2 u=abs(n.x)>.6?vec2(uS-vP.z,vP.y):abs(n.y)>.6?vec2(uS-vP.z,vP.x):vP.xy;u*=vec2(1.15,2.6);u.x+=.5*mod(floor(u.y),2.);vec2 id=floor(u),f=fract(u);vec2 w=fwidth(u);
     float j=smoothstep(.0,.07+w.x,min(f.x,1.-f.x))*smoothstep(.0,.10+w.y,min(f.y,1.-f.y));float far=smoothstep(.3,1.,max(w.x,w.y));float k=h21(id);
     vec3 st=mix(vec3(.50,.40,.29),vec3(.66,.56,.43),k)*(.62+.6*gr.g)*mix(j*.55+.45,.88,far);n=normalize(n+vec3(0.,(k-.5)*.12,(k-.5)*.12)*(1.-far));
-    vec3 co=vec3(.17,.18,.20)*(.7+.5*gr.r)*mix(.6,1.,smoothstep(.0,.03,min(fract((uS-vP.z)*.25),1.-fract((uS-vP.z)*.25))));alb=mix(co,st*vCol*1.6,day);rough=.86;}
+    vec3 co=vec3(.17,.18,.20)*(.7+.5*gr.r)*mix(.6,1.,smoothstep(.0,.03,min(fract((uS-vP.z)*.25),1.-fract((uS-vP.z)*.25))));alb=mix(co,st*vCol*(1.6-1.05*uTunnel),day);rough=.86;}
   if(code>13.5&&code<14.5){float k=h21(floor(vL.xy*7.)+floor(vL.z*7.)+vSeed*9.);alb*=.55+.8*k;n=normalize(n+(vec3(k,fract(k*7.),fract(k*13.))-.5)*1.1);rough=.8;}
   rough=mix(rough,rough*.55,uWet*(1.-day)*smoothstep(.2,1.,n.y));
   vec3 c=cityLight(vP,n,v,alb,rough,metal,day);
   if(code>13.5&&code<14.5)c+=day*alb*vec3(1.1,.75,.25)*pow(max(dot(-v,uSun),0.),2.)*1.1*(1.-uTunnel);
-  float k=e;
+  float k=e;if(code<.5)k*=mix(.22,1.,smoothstep(3.,20.,distance(cameraPosition,vP))); // light right under the lens would flood the frame
   if(code>1.5&&code<2.5)k*=.45+vD.y*1.5;
   else if(code>2.5&&code<3.5)k*=(vD.z<-.5||vD.z>1.5)?step(.5,fract(uTime*2.6)):.03;
   else if(code>3.5&&code<4.5)k*=(vD.z>.5)?step(.5,fract(uTime*2.6)):.03;

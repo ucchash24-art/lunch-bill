@@ -26,7 +26,7 @@ export class Sound {
     this.hum = c.createGain(); this.hum.gain.value = 0; for (const q of [55, 82.4, 110.6]) { const w = c.createOscillator(); w.type = 'triangle'; w.frequency.value = q; w.connect(this.hum); w.start(); } this.hum.connect(this.rev); this.hum.connect(this.sfx);
     this.music = new Music(c, this.mus, this.noise); this.setVolume(this.vol.music, this.vol.sfx);
   }
-  setVolume(music: number, sfx: number) { this.vol = { music, sfx }; if (!this.ctx) return; const t = this.ctx.currentTime; this.mus.gain.setTargetAtTime(music * music * 0.9, t, 0.03); this.sfx.gain.setTargetAtTime(sfx * sfx * 1.1, t, 0.03); }
+  setVolume(music: number, sfx: number) { this.vol = { music, sfx }; if (!this.ctx) return; const t = this.ctx.currentTime; this.mus.gain.setTargetAtTime(music * music * 1.5, t, 0.03); this.sfx.gain.setTargetAtTime(sfx * sfx * 1.1, t, 0.03); }
   suspend(on: boolean) { if (!this.ctx) return; void (on ? this.ctx.suspend() : this.ctx.resume()); }
 
   // --- One-shots ---------------------------------------------------------------------------------------------------

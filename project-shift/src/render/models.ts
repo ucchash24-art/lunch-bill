@@ -36,7 +36,7 @@ export async function vehicleGeometry(): Promise<Record<string, THREE.BufferGeom
 }
 
 export function propGeometry(): Record<string, THREE.BufferGeometry> {
-  const HAZ: Mat = { c: '#ff5a10', r: 0.5, e: 0.35 }, PALE: Mat = { c: '#e9e6df', r: 0.5, e: 0.2 }, SKYW: Mat = { c: '#1b2230', r: 0.22, m: 0.6 };
+  const HAZ: Mat = { c: '#ff5a10', r: 0.5, e: 0.35 }, PALE: Mat = { c: '#e9e6df', r: 0.5, e: 0.2 }, SKYW: Mat = { c: '#1b2230', r: 0.42, m: 0.5 };
   const stripes = (b: Build, w: number, h: number, y: number, z: number, n: number) => { for (let i = 0; i < n; i++) b.box(w / n * 0.55, h, 0.02, -w / 2 + (i + 0.5) * w / n, y, z, i % 2 ? PALE : HAZ, 0, 0, 0.35); return b; };
   const out: Record<string, Build> = {};
   out.barrier = stripes(new Build().box(2.8, 0.34, 0.07, 0, 0.85, 0, { c: '#d8d4cb', r: 0.5 }).box(2.8, 0.26, 0.07, 0, 0.42, 0, { c: '#d8d4cb', r: 0.5 }).box(0.1, 1, 0.5, -1.15, 0.5, 0, STEEL).box(0.1, 1, 0.5, 1.15, 0.5, 0, STEEL), 2.7, 0.3, 0.85, 0.045, 8).cyl(0.13, 0.13, 0.16, 'y', -1.15, 1.12, 0, { c: '#ffae20', e: 14, code: CODE.hazard }).cyl(0.13, 0.13, 0.16, 'y', 1.15, 1.12, 0, { c: '#ffae20', e: 14, code: CODE.hazard }); stripes(out.barrier, 2.7, 0.22, 0.42, 0.045, 8);

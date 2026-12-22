@@ -14,7 +14,7 @@ export function makeTerrain() {
   const half = [10.3, 10.62, 11.4, 12.4, 13.6, 15, 16.8, 19, 21.5, 24.5, 28, 32, 37, 43, 50, 58, 68, 80, 95, 113, 135, 162, 195, 235, 285, 350], m = new THREE.Mesh(grid([...half.map(x => -x).reverse(), -5, 0, 5, ...half]), mat({
     side: THREE.DoubleSide, defines: { LATE_DEPTH: 1 },
     vertexShader: `varying vec3 vP,vN;varying float vG;void main(){float s=(floor(uS/${STEP}.)-9.+position.z)*${STEP}.;float x=position.x;float h=terrainH(x,s),e=1.6;
-      vN=normalize(vec3(h-terrainH(x+e*sign(x+.01),s),e,0.)*vec3(sign(x+.01),1.,1.)+vec3(0.,0.,terrainH(x,s+e)-h));vG=segAt(s);vP=vec3(x,h,uS-s);gl_Position=projectionMatrix*viewMatrix*vec4(bend(vP),1.);}`,
+      vN=normalize(vec3(h-terrainH(x+e*sign(x+.01),s),e,0.)*vec3(sign(x+.01),1.,1.)+vec3(0.,0.,(terrainH(x,s+4.)-terrainH(x,s-4.))*.2));vG=segAt(s);vP=vec3(x,h,uS-s);gl_Position=projectionMatrix*viewMatrix*vec4(bend(vP),1.);}`,
     fragmentShader: /* glsl */ `varying vec3 vP,vN;varying float vG;
 void main(){if(abs(vP.x)<10.5&&vP.y<8.6)discard;if(vP.y<${SEA}.-7.||(uMirror>.5&&vP.y<0.))discard;if(uDepth>.5){gl_FragColor=vec4(1.);return;}
   float day=dayAt(vP),s=uS-vP.z;vec3 v=normalize(cameraPosition-vP);vec3 n0=normalize(vN);
