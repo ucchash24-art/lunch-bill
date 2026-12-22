@@ -62,9 +62,12 @@ void main(){vec2 d=vUv-.5;float r=length(d*vec2(asp,1.))/max(1.,asp*.62);vec3 c;
     addEventListener('resize', () => this.resize()); this.setTier(tier);
   }
   setTier(t: Tier): void { this.q = QUALITY[t]; this.scale = 1; this.r.shadowMap.enabled = this.q.shadow > 0; this.resize(); }
-  resize(): void {
-    this.w = Math.max(1, innerWidth); this.h = Math.max(1, innerHeight);
-    const pr = Math.min(devicePixelRatio || 1, this.q.ratio) * this.scale; this.r.setPixelRatio(this.q.tier === 'low' ? pr : pr); this.r.setSize(this.w, this.h, false); this.build();
+  /** Resizing clears the canvas, so it waits for the next draw: otherwise the page can show one empty frame. */
+  private stale = true;
+  resize(): void { this.w = Math.max(1, innerWidth); this.h = Math.max(1, innerHeight); this.stale = true; }
+  private fit(): void {
+    this.stale = false;
+    const pr = Math.min(devicePixelRatio || 1, this.q.ratio) * this.scale; this.r.setPixelRatio(pr); this.r.setSize(this.w, this.h, false); this.build();
   }
   private build(): void {
     this.rt?.dispose(); for (const c of this.chain) c.dispose(); this.chain = [];
@@ -76,7 +79,7 @@ void main(){vec2 d=vUv-.5;float r=length(d*vec2(asp,1.))/max(1.,asp*.62);vec3 c;
   private blit(m: THREE.ShaderMaterial, t: THREE.WebGLRenderTarget | null, clear = true): void { this.quad.material = m; this.r.autoClear = clear; this.r.setRenderTarget(t); this.r.render(this.sc, this.cam); this.r.autoClear = true; }
 
   render(scene: THREE.Scene, camera: THREE.Camera, t: number): void {
-    if (this.lost) return;
+    if (this.lost) return; if (this.stale) this.fit();
     this.r.info.reset(); this.r.setRenderTarget(this.rt); this.r.render(scene, camera);
     const n = this.chain.length, u = this.comp.uniforms, g = this.grade;
     if (n) {
