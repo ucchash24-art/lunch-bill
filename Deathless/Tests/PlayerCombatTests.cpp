@@ -315,4 +315,65 @@ TEST(WholeFightIsFrameRateIndependent)
 	}
 }
 
+// Random fights with crowded blows and inputs, where one slow frame can cover several events.
+TEST(RandomFightsAreFrameRateIndependent)
+{
+	const auto Play = [](unsigned Seed, int Fps)
+	{
+		const auto Random = [&Seed](int Limit) { Seed = Seed * 1664525u + 1013904223u; return int((Seed >> 16) % unsigned(Limit)); };
+		FPlayerCombatConfig Config;
+		Config.MaxHealth = 400.0;
+		FPlayerCombat P(Config);
+		double Contact = 0.5;
+		for (int I = 0; I < 14; ++I)
+		{
+			FIncomingAttack A;
+			A.Id = I;
+			A.ContactTime = Contact;
+			A.Answer = EDir(1 + Random(4));
+			A.EvadeDirections = DirectionBit(EDir(1 + Random(4)));
+			A.bGuardable = Random(5) != 0;
+			A.PostureDamage = 10.0 + Random(50);
+			P.AddAttack(A);
+			Contact += 0.0613 + Random(700) / 1000.0;
+		}
+		std::vector<double> Trace;
+		double InputTime = 0.0317 + Random(200) / 1000.0;
+		for (int F = 1; F <= 12 * Fps; ++F)
+		{
+			const double Now = double(F) / Fps;
+			for (; InputTime <= Now; InputTime += 0.0217 + Random(400) / 1000.0)
+			{
+				switch (Random(5))
+				{
+				case 0: P.Tap(InputTime); break;
+				case 1: P.BeginGuard(InputTime, InputTime); break;
+				case 2: P.EndGuard(InputTime); break;
+				default: P.Flick(EDir(1 + Random(4)), InputTime, InputTime); break;
+				}
+			}
+			for (const auto& E : P.Advance(Now))
+			{
+				Trace.insert(Trace.end(), {double(E.Type), E.Time, double(E.Defense.Result), double(E.Defense.Reason), double(E.Strike.Kind)});
+			}
+		}
+		Trace.push_back(P.GetHealth());
+		Trace.push_back(P.GetPosture().GetValue());
+		return Trace;
+	};
+	int Different = 0;
+	for (unsigned Seed = 1; Seed <= 400; ++Seed)
+	{
+		const auto Reference = Play(Seed, 240);
+		for (const int Fps : {1, 7, 30, 60})
+		{
+			const auto Trace = Play(Seed, Fps);
+			Different += !std::equal(Trace.begin(), Trace.end(), Reference.begin(), Reference.end(),
+				[](double A, double B) { return Near(A, B, 1e-5); });
+		}
+	}
+	if (Different) { std::printf("    %d of 1600 replays differed\n", Different); }
+	EXPECT(Different == 0);
+}
+
 RUN_ALL_TESTS()

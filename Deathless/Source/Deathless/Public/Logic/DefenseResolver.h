@@ -194,6 +194,27 @@ namespace Deathless
 			return Earliest;
 		}
 
+		// The next moment anything here can change without new input. A caller whose reactions
+		// affect later attacks must stop at each one instead of advancing past several.
+		std::optional<double> GetNextDecisionTime() const
+		{
+			std::optional<double> Earliest;
+			for (const FPending& P : Pending)
+			{
+				double Time = P.Attack.ContactTime;
+				if (P.State != EState::Open)
+				{
+					Time = std::max(Time, P.AnsweredAt);
+				}
+				else if (P.bExposed)
+				{
+					Time = GetDeadline(P) + 2.0 * TimeTolerance; // an answer exactly on the deadline still counts
+				}
+				Earliest = Earliest ? std::min(*Earliest, Time) : Time;
+			}
+			return Earliest;
+		}
+
 		// Is an unanswered attack close enough that a flick means defence?
 		bool HasThreat(double Now) const
 		{
@@ -235,6 +256,11 @@ namespace Deathless
 			bool bExposed = false;     // contact passed and nothing stopped it
 			bool bGuardFailed = false; // a guard was up but cannot stop this attack
 		};
+
+		double GetDeadline(const FPending& P) const
+		{
+			return P.Attack.ContactTime + P.Attack.Windows.GoodLate + Config.InputLatency;
+		}
 
 		EBusyReason BusyAt(double Time) const
 		{
@@ -313,7 +339,7 @@ namespace Deathless
 			P.bExposed = true;
 			P.bGuardFailed = P.bGuardFailed || bGuardWasUp;
 
-			const double Deadline = Contact + P.Attack.Windows.GoodLate + Config.InputLatency;
+			const double Deadline = GetDeadline(P);
 			if (Time <= Deadline + TimeTolerance)
 			{
 				return false;

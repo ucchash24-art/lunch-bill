@@ -144,7 +144,7 @@ namespace Deathless
 		{
 			while (!IsDefeated())
 			{
-				const double Next = std::min({NextStrikeStart(), NextStrikeContact(), Resolver.GetAnswerTime().value_or(Never)});
+				const double Next = std::min({NextStrikeStart(), NextStrikeContact(), Resolver.GetNextDecisionTime().value_or(Never)});
 				const double Step = std::min(Next, Now);
 				bool bDecided = false;
 				for (const FDefenseOutcome& Outcome : Resolver.Advance(Step))
@@ -169,7 +169,7 @@ namespace Deathless
 				{
 					StartStrike(NextStrikeStart());
 				}
-				else
+				else if (Next > Now)
 				{
 					break;
 				}
