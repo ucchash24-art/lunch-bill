@@ -1,6 +1,6 @@
 // Turns the Khronos "Car Concept" sample (CC-BY 4.0) into two game-ready files:
-//   public/models/hero.glb     body grouped by material, four free wheels
-//   public/models/traffic.glb  one low-poly mesh, material class baked into vertex colour
+//   src/assets/hero.glb     body grouped by material, four free wheels
+//   src/assets/traffic.glb  one low-poly mesh, material class baked into vertex colour
 // Download CarConcept.glb next to this script first (see CREDITS.md), then: npm run build:car
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -10,7 +10,7 @@ import { MeshoptSimplifier, MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer
 await MeshoptSimplifier.ready; await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 const src = new URL('./CarConcept.glb', import.meta.url).pathname;
-const out = n => new URL('../public/models/' + n, import.meta.url).pathname;
+const out = n => new URL('../src/assets/' + n, import.meta.url).pathname;
 
 // The plate and steering emblem carry a logo the licence excludes; the rest is never seen.
 const DROP = /License|Wiper|Emblem|Pedal|Floormat|HoodInterior|HoodUnder|InteriorDoor|RearHatch|Engine|InteriorSeatsFrame|InteriorSteering|InteriorMid|InteriorRearPanels|Handle/;

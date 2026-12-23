@@ -6,12 +6,13 @@ import { scenery } from './scenery';
 
 const GLASS: Mat = { c: '#05080c', r: 0.08, m: 0.2 }, BLACK: Mat = { c: '#0a0b0d', r: 0.5 }, STEEL: Mat = { c: '#59626c', r: 0.45, m: 0.7 }, CONC: Mat = { c: '#4a4d52', r: 0.85 }, PAINT: Mat = { c: '#fff', r: 0.24, m: 0.35, code: CODE.paint };
 const RED: Mat = { c: '#ff1208', e: 5, code: CODE.brake }, WHITE: Mat = { c: '#e8f3ff', e: 5, code: CODE.head }, AMB = (l: boolean): Mat => ({ c: '#ff8a10', e: 7, code: l ? CODE.blinkL : CODE.blinkR });
-const load = (url: string) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
-export const loadHero = () => load('./models/hero.glb');
+// The models travel inside the scripts: some hosts will not serve .glb files to every visitor.
+const load = async (file: Promise<{ default: string }>) => { const uri = (await file).default, bytes = Uint8Array.from(atob(uri.slice(uri.indexOf(',') + 1)), c => c.charCodeAt(0)); return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer, ''); };
+export const loadHero = () => load(import('../assets/hero.glb?inline'));
 
 /** Vehicles face -z, the direction of travel, so the player mostly sees their tails. */
 export async function vehicleGeometry(): Promise<Record<string, THREE.BufferGeometry>> {
-  const gl = await load('./models/traffic.glb'), look: Record<string, Mat> = { paint: PAINT, trim: { c: '#101216', r: 0.35, m: 0.5 }, glass: GLASS, brake: RED, head: WHITE, dark: BLACK, rim: STEEL, tire: BLACK };
+  const gl = await load(import('../assets/traffic.glb?inline')), look: Record<string, Mat> = { paint: PAINT, trim: { c: '#101216', r: 0.35, m: 0.5 }, glass: GLASS, brake: RED, head: WHITE, dark: BLACK, rim: STEEL, tire: BLACK };
   const sport = (b: Build) => { gl.scene.updateWorldMatrix(true, true); gl.scene.traverse(o => { if (!(o instanceof THREE.Mesh)) return; const g = (o.geometry as THREE.BufferGeometry).toNonIndexed(), src = g.attributes.position, nor = g.attributes.normal, f = new THREE.BufferGeometry(); // decode quantised attributes to plain floats
       const p = new Float32Array(src.count * 3), n = new Float32Array(src.count * 3), v = new THREE.Vector3(), m = new THREE.Matrix4().makeRotationY(Math.PI).multiply(o.matrixWorld), nm = new THREE.Matrix3().getNormalMatrix(m); for (let i = 0; i < src.count; i++) { v.fromBufferAttribute(src, i).applyMatrix4(m).toArray(p, i * 3); v.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize().toArray(n, i * 3); }
       f.setAttribute('position', new THREE.BufferAttribute(p, 3)); f.setAttribute('normal', new THREE.BufferAttribute(n, 3)); b.add(f, look[(o.material as THREE.Material).name.split(':')[0]] ?? BLACK); });
