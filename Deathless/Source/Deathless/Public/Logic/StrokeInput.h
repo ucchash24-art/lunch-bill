@@ -18,7 +18,7 @@
 namespace Deathless
 {
 	enum class EStrokeShape { None, Line, Vee, Caret, Circle, Zigzag };
-	enum class EStrokeEventKind { Tap, HoldBegin, HoldEnd, Cut, Stroke };
+	enum class EStrokeEventKind { Tap, HoldBegin, HoldEnd, Cut, Stroke, Step };
 
 	struct FStrokePoint
 	{
@@ -363,12 +363,14 @@ namespace Deathless
 
 		explicit FStrokeInput(const FStrokeConfig& InConfig = {}) : Config(InConfig) {}
 
-		FEvents Press(int Index, double Time, double X, double Y)
+		// bFeet: this finger moves the fighter. It only ever steps, so a thumb may rest on the glass.
+		FEvents Press(int Index, double Time, double X, double Y, bool bFeet = false)
 		{
 			if (IsValid(Index))
 			{
 				Fingers[Index] = FFinger();
 				Fingers[Index].bDown = true;
+				Fingers[Index].bFeet = bFeet;
 				Fingers[Index].PressTime = Time;
 				Fingers[Index].HoldAt = {Time, X, Y};
 				Fingers[Index].SpeedFrom = {Time, X, Y};
@@ -402,7 +404,7 @@ namespace Deathless
 				F.bEverMoved = true;
 			}
 
-			if (Config.bLive && Loops(F, Point))
+			if (Config.bLive && !F.bFeet && Loops(F, Point))
 			{
 				const double Sign = F.Turned > 0.0 ? 1.0 : -1.0;
 				Events.push_back({EStrokeEventKind::Stroke, EStrokeShape::Circle, {}, {}, Time, Time, LiveSpin(Sign)});
@@ -462,7 +464,7 @@ namespace Deathless
 				const FDrawing D = ReadDrawing(F.Path);
 				Events.push_back({EStrokeEventKind::Stroke, D.Shape, D.Direction, D.Alternate, F.Path.front().Time, Time, D});
 			}
-			if (!F.bEverMoved && !F.bHolding)
+			if (!F.bEverMoved && !F.bHolding && !F.bFeet)
 			{
 				Events.push_back({EStrokeEventKind::Tap, {}, {}, {}, F.PressTime, Time, {}});
 			}
@@ -475,7 +477,7 @@ namespace Deathless
 			FEvents Events;
 			for (FFinger& F : Fingers)
 			{
-				if (F.bDown && !F.bHolding && !F.bEverMoved && Time - F.HoldAt.Time >= Config.HoldSeconds)
+				if (F.bDown && !F.bFeet && !F.bHolding && !F.bEverMoved && Time - F.HoldAt.Time >= Config.HoldSeconds)
 				{
 					F.bHolding = true;
 					if (++Holding == 1)
@@ -500,6 +502,7 @@ namespace Deathless
 		struct FFinger
 		{
 			bool bDown = false;
+			bool bFeet = false;
 			bool bHolding = false;
 			bool bMoving = false;
 			bool bEverMoved = false;
@@ -571,7 +574,7 @@ namespace Deathless
 		{
 			const double X = B.X - A.X, Y = B.Y - A.Y, D = std::hypot(X, Y);
 			const auto [Main, Other] = SplitDirection(X, Y);
-			FStrokeEvent E{EStrokeEventKind::Cut, EStrokeShape::Line, Main, Other, std::max(A.Time, B.Time - Config.MaxOnsetLead), B.Time, {}};
+			FStrokeEvent E{F.bFeet ? EStrokeEventKind::Step : EStrokeEventKind::Cut, EStrokeShape::Line, Main, Other, std::max(A.Time, B.Time - Config.MaxOnsetLead), B.Time, {}};
 			const FStrokePoint& V = F.SpeedFrom.Time == A.Time ? F.SpeedFrom : A;
 			E.Drawing = LiveCut(std::atan2(Y, X), StrokeMath::Distance(V, B) / std::max(0.004, B.Time - V.Time));
 			Events.push_back(E);

@@ -87,9 +87,24 @@ The first Pixel 8 playtest found this hard to understand and slow lines were ign
 
 - **Defence.** Near a blow, a flick defends. Towards the blade is a perfect deflect. The wrong way still deflects if it is the first try and closely timed, but earns nothing. Red attacks must be read.
 - **Openings.** After a perfect deflect or evade, the whole flurry counts as the counter or punish, and he gives ground until it ends. An attack he has already begun is never changed.
-- **Unearned flicks** do little damage and recover more slowly. Random mashing won 2 of 280 test fights; a player who reads him won 20 of 20.
+- **Unearned flicks** do little damage and recover more slowly. Random mashing won 6 of 280 test fights; a player who reads him won 20 of 20.
 - **Seals.** He paints a shape in the air. Four flicks, any time after he starts painting, cut it apart and open a counter.
 - **Animation.** The blade travels one continuous circle in the plane of the flick, so cuts flow into each other. Hit-stop never delays a new flick.
+
+### Footwork (built, in the browser duel)
+
+**One thumb cuts, the other moves.** A flick with the foot thumb is a step. It never cuts or guards, so it can rest on the glass. In landscape the foot side is the outer 40% of the screen; a setting swaps the thumbs. On a keyboard, WASD steps and the arrows cut.
+
+- **Dodging.** Step to either side of an overhead, thrust or leap. Step away from the side a slash comes from. Sweeps and draw cuts are too wide. The timing is the same as any evade. After a wrong step the sword can still save you.
+- **His open side.** He keeps you in front of him until 0.32 s before a blow lands. Then his feet are planted until he recovers or aims the next blow. Step in that time and you are beside him: his guard does not count, an ordinary cut does double damage, and a counter or punish does 35% more.
+- **Limits.** Steps are at least 0.28 s apart. A step can cut short the recovery of a cut that has landed, but not of a finisher.
+- **Sideways flicks no longer move the feet.** At an overhead they are a badly aimed parry.
+
+Stepping and cutting at random won 11 of 1,200 test fights. A player who steps past what he can and deflects the rest won 20 of 20.
+
+### Impact (browser duel)
+
+Hits have four levels: quick cut, strong cut, opening blow and finisher. Each sets its own pause (0.045 to 0.16 s), shake, knockback, vibration and sound. The two heaviest also show one or two frames of pure ink and paper. Those are spaced to stay within three flashes a second, and the Flashes setting turns them off. It starts off when the device asks for reduced motion.
 
 `ReadDrawing`, which performed whole drawings when the finger lifted, is still in `StrokeInput.h` with its tests, but the duel no longer uses it. The second phone playtest found it unintuitive.
 

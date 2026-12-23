@@ -21,6 +21,7 @@ namespace Deathless
 		double ContactTime = 0.0;
 		ESwipeDirection Answer = ESwipeDirection::Up; // the direction that deflects it
 		unsigned EvadeDirections = 0;                 // DirectionBit values that avoid it
+		unsigned StepDirections = 0;                  // avoid it with the feet only
 		unsigned AlsoDeflects = 0;                    // diagonal attacks accept a second direction
 		EStrokeShape Sigil = EStrokeShape::None;      // if set, only drawing this shape stops it
 		bool bGuardable = true;
@@ -63,6 +64,7 @@ namespace Deathless
 		double LockoutSeconds = 0.25; // after pressing too early; restarts on every press during it
 		double EvadeRecovery = 0.28;  // after contact, while the feet land
 		bool bAnyDirection = false;   // a timed flick the wrong way still deflects, but never perfectly
+		bool bFeetApart = false;      // sideways flicks never move the feet; only Step does
 		double SigilLead = 1.80;      // how early a seal can be answered
 		double MissRelevance = 0.40;  // further than this from any contact is not a missed deflect
 	};
@@ -91,7 +93,7 @@ namespace Deathless
 		{
 			const FPending* P = NextOpen();
 			return P && P->Attack.Sigil == EStrokeShape::None
-				&& (Direction == P->Attack.Answer || ((P->Attack.AlsoDeflects | P->Attack.EvadeDirections) & DirectionBit(Direction)));
+				&& (Direction == P->Attack.Answer || ((P->Attack.AlsoDeflects | FlickEvades(P->Attack)) & DirectionBit(Direction)));
 		}
 
 		// Is he painting a seal that must be answered with a shape?
@@ -170,7 +172,7 @@ namespace Deathless
 					return {EAttemptVerdict::Busy, Target->Attack.Id, Acted - Target->Attack.ContactTime, Reason};
 				}
 				const bool bTooLateToStep = Config.bAnyDirection && Target->Attack.bGuardable && Acted > Target->Attack.ContactTime + TimeTolerance;
-				if (!bTooLateToStep && (Target->Attack.EvadeDirections & DirectionBit(Direction)))
+				if (!bTooLateToStep && (FlickEvades(Target->Attack) & DirectionBit(Direction)))
 				{
 					return Evade(*Target, Acted, Onset, Recognized);
 				}
@@ -222,6 +224,39 @@ namespace Deathless
 			}
 			// Nothing near: an attack or evade, not a failed deflect, so no lockout.
 			return {EAttemptVerdict::NoAttack};
+		}
+
+		// The feet alone. A step the wrong way, or too late, decides nothing: the sword may still save it.
+		FAttemptFeedback Step(ESwipeDirection Direction, double Onset, double Recognized)
+		{
+			Settle(Recognized);
+			const auto Target = std::find_if(Pending.begin(), Pending.end(), [](const FPending& P) { return P.State == EState::Open; });
+			const double Acted = Onset - Config.InputLatency;
+			if (Target == Pending.end() || Target->Attack.Sigil != EStrokeShape::None || Target->Attack.ContactTime - Acted > Config.MissRelevance)
+			{
+				return {};
+			}
+			const int Id = Target->Attack.Id;
+			const double Error = Acted - Target->Attack.ContactTime;
+			if (Error > TimeTolerance)
+			{
+				return {EAttemptVerdict::TooLate, Id, Error};
+			}
+			if (Onset < LockedUntil)
+			{
+				LockedUntil = Onset + Config.LockoutSeconds;
+				return {EAttemptVerdict::LockedOut, Id, Error};
+			}
+			if (const EBusyReason Reason = BusyAt(Target->Attack.ContactTime); Reason != EBusyReason::None)
+			{
+				return {EAttemptVerdict::Busy, Id, Error, Reason};
+			}
+			if (!((Target->Attack.EvadeDirections | Target->Attack.StepDirections) & DirectionBit(Direction)))
+			{
+				Target->bWrongStep = true;
+				return {EAttemptVerdict::WrongDirection, Id, Error};
+			}
+			return Evade(*Target, Acted, Onset, Recognized);
 		}
 
 		void BeginGuard(double Onset, double Recognized)
@@ -331,9 +366,15 @@ namespace Deathless
 			double TimingError = 0.0;
 			double AnsweredAt = 0.0;
 			bool bTriedTooEarly = false;
+			bool bWrongStep = false;
 			bool bExposed = false;     // contact passed and nothing stopped it
 			bool bGuardFailed = false; // a guard was up but cannot stop this attack
 		};
+
+		unsigned FlickEvades(const FIncomingAttack& Attack) const
+		{
+			return Attack.EvadeDirections & ~(Config.bFeetApart ? DirectionBit(ESwipeDirection::Left) | DirectionBit(ESwipeDirection::Right) : 0u);
+		}
 
 		const FPending* NextOpen() const
 		{
@@ -437,7 +478,7 @@ namespace Deathless
 			{
 				return false;
 			}
-			Land(P, P.bGuardFailed ? EHitReason::Unguardable : P.bTriedTooEarly ? EHitReason::TooEarly : EHitReason::NoAnswer, Deadline);
+			Land(P, P.bGuardFailed ? EHitReason::Unguardable : P.bTriedTooEarly ? EHitReason::TooEarly : P.bWrongStep ? EHitReason::WrongDirection : EHitReason::NoAnswer, Deadline);
 			return true;
 		}
 

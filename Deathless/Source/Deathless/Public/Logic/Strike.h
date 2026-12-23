@@ -56,8 +56,16 @@ namespace Deathless
 
 	// The effect of each hit. Counters win the posture fight and can interrupt. Punishes win the
 	// health fight. That is the choice between deflecting and evading. Power raises both.
-	inline FStrikeEffect ComputeStrikeEffect(EStrikeKind Kind, EEnemyStance Stance, const FDrawing& Drawing = {})
+	inline FStrikeEffect ComputeStrikeEffect(EStrikeKind Kind, EEnemyStance Stance, const FDrawing& Drawing = {}, bool bFlank = false)
 	{
+		if (bFlank && Kind != EStrikeKind::Deathblow)
+		{
+			// From the side his guard is no use. An ordinary cut gains most: the angle is its opening.
+			FStrikeEffect E = ComputeStrikeEffect(Kind, Stance == EEnemyStance::Guarding ? EEnemyStance::Recovering : Stance, Drawing, false);
+			E.Damage *= Kind == EStrikeKind::Attack ? 2.0 : 1.35;
+			E.EnemyPosture *= 1.25;
+			return E;
+		}
 		if (Kind == EStrikeKind::Deathblow && Stance == EEnemyStance::Broken)
 		{
 			return {0.0, 0.0, true, true};

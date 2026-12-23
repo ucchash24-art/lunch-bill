@@ -3,17 +3,19 @@ import { copy } from './poses.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = V(0, 1, 0);
 const ramp = (() => { const t = new T.DataTexture(new Uint8Array([92, 92, 92, 255, 168, 168, 168, 255, 255, 255, 255, 255, 255, 255, 255, 255]), 4, 1); t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true; return t; })();
 export const rim = { value: new T.Color('#ffb36b') }, flash = { me: { value: 0 }, foe: { value: 0 }, none: { value: 0 } };
+// Impact frames: everything lit becomes one colour, everything in shadow another.
+export const ink = { on: { value: 0 }, lit: { value: new T.Color('#fff') }, dark: { value: new T.Color('#170c14') }, line: { value: new T.Color(.055, .03, .05) } };
 // Flat bands of light, plus a hard coloured edge from the sun behind.
 export function toon(color, who = 'none', extra = {}) {
   const m = new T.MeshToonMaterial({ color, gradientMap: ramp, ...extra });
   m.onBeforeCompile = s => {
-    s.uniforms.uRim = rim; s.uniforms.uFlash = flash[who];
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;uniform float uFlash;')
-      .replace('#include <opaque_fragment>', 'float edge=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));outgoingLight+=uRim*smoothstep(.62,.7,edge)*step(0.,vNormal.y+.35)*.55;outgoingLight=mix(outgoingLight,vec3(1.),uFlash);\n#include <opaque_fragment>');
+    s.uniforms.uRim = rim; s.uniforms.uFlash = flash[who]; s.uniforms.uInk = ink.on; s.uniforms.uLit = ink.lit; s.uniforms.uDark = ink.dark;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;uniform float uFlash,uInk;uniform vec3 uLit,uDark;')
+      .replace('#include <opaque_fragment>', 'float edge=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));outgoingLight+=uRim*smoothstep(.62,.7,edge)*step(0.,vNormal.y+.35)*.55;if(uInk<.5)outgoingLight=mix(outgoingLight,vec3(1.),uFlash);else outgoingLight=dot(outgoingLight,vec3(.3,.5,.2))>.42?uLit:uDark;\n#include <opaque_fragment>');
   };
   return m;
 }
-export const line = new T.ShaderMaterial({ side: T.BackSide, uniforms: { w: { value: .0052 }, aspect: { value: 1 } }, vertexShader: 'uniform float w,aspect;void main(){vec4 c=projectionMatrix*modelViewMatrix*vec4(position,1.);vec2 n=normalize((normalMatrix*normal).xy+1e-5);c.xy+=n*w*vec2(1./aspect,1.)*min(c.w,5.);gl_Position=c;}', fragmentShader: 'void main(){gl_FragColor=vec4(.055,.03,.05,1.);}' });
+export const line = new T.ShaderMaterial({ side: T.BackSide, uniforms: { w: { value: .0052 }, aspect: { value: 1 }, c: ink.line }, vertexShader: 'uniform float w,aspect;void main(){vec4 c=projectionMatrix*modelViewMatrix*vec4(position,1.);vec2 n=normalize((normalMatrix*normal).xy+1e-5);c.xy+=n*w*vec2(1./aspect,1.)*min(c.w,5.);gl_Position=c;}', fragmentShader: 'uniform vec3 c;void main(){gl_FragColor=vec4(c,1.);}' });
 export function mesh(geo, mat, parent, outline = true) { const m = new T.Mesh(geo, mat); m.castShadow = true; if (outline) { const o = new T.Mesh(geo, line); o.raycast = () => {}; m.add(o); } parent?.add(m); return m; }
 const lathe = (pts, n = 14) => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), n);
 // Pleated cloth: the radius ripples more towards the hem.
@@ -87,7 +89,7 @@ export function katana(gold = '#d9a441', grip = '#7a1c22') {
 /* ---------- a fighter ---------- */
 export class Fighter {
   constructor(scene, me) {
-    this.me = me; this.scene = scene; this.s = me ? -1 : 1; const g = this.g = new T.Group(); this.root = V(0, 0, me ? 2.35 : 0); g.position.copy(this.root); g.rotation.y = me ? Math.PI : 0; const k = this.k = me ? .97 : 1.1; g.scale.setScalar(k); scene.add(g);
+    this.me = me; this.scene = scene; this.s = me ? -1 : 1; const g = this.g = new T.Group(); this.root = V(0, 0, me ? 2.35 : 0); this.turn = 0; g.position.copy(this.root); g.rotation.y = me ? Math.PI : 0; const k = this.k = me ? .97 : 1.1; g.scale.setScalar(k); scene.add(g);
     const who = me ? 'me' : 'foe', C = me ? { coat: '#f4efe6', trim: '#d5231a', in: '#2f3f63', legs: '#28345a', skin: '#ffd9ba', hair: '#dfe6f2', sash: '#d5231a', foot: '#fff6ea' } : { coat: '#2b2740', trim: '#e0a63a', in: '#7a1420', legs: '#571a26', skin: '#d9a884', hair: '#191320', sash: '#e0a63a', foot: '#3a2a30' };
     const M = this.M = {}; for (const c in C) M[c] = toon(C[c], who, { side: c === 'coat' || c === 'trim' || c === 'hair' || c === 'sash' ? T.DoubleSide : T.FrontSide });
     // body
@@ -110,8 +112,8 @@ export class Fighter {
       this.faces = FACES(); this.look('calm');
       spikes(h, M.hair, [[-.075, .1, .085, -.35, -1, .42, .13, .034], [-.03, .115, .1, -.12, -1, .42, .125, .034], [.025, .118, .1, .22, -1, .42, .105, .032], [.075, .1, .085, .5, -1, .32, .14, .034], [-.112, .055, .045, -.18, -1, .12, .23, .033], [.112, .055, .045, .18, -1, .12, .23, .033], [0, .14, 0, .15, 1, -.5, .1, .035], [-.05, .13, -.03, -.5, .8, -.6, .1, .035], [.06, .12, -.05, .7, .5, -.6, .11, .035], [-.09, .02, -.08, -.7, -.5, -.6, .12, .04], [.09, .02, -.08, .7, -.5, -.6, .12, .04]]);
       const tie = mesh(new T.TorusGeometry(.028, .013, 6, 12), M.trim, h); tie.position.set(0, .085, -.14); tie.rotation.x = .5;
-      this.hair = [-1, 0, 1].map(s => ({ at: V(s * .018, .09, -.15), r: new Ribbon(scene, M.hair, 9, .62 - Math.abs(s) * .1, .042, .008, { grav: 4, wind: 1.4 }) }));
-      this.cloth = [-1, 1].map(s => ({ at: V(s * .05, .5, -.1), r: new Ribbon(scene, toon('#d5231a', who, { side: T.DoubleSide }), 11, .95 - (s + 1) * .1, .055, .075, { grav: 2.4, wind: 2.4 }) }));
+      this.hair = [-1, 0, 1].map(s => ({ at: V(s * .018, .09, -.15), r: new Ribbon(scene, M.hair, 9, .62 - Math.abs(s) * .1, .042, .008, { grav: 2.6, drag: .94, wind: 1.6 }) }));
+      this.cloth = [-1, 1].map(s => ({ at: V(s * .05, .5, -.1), r: new Ribbon(scene, toon('#d5231a', who, { side: T.DoubleSide }), 11, .95 - (s + 1) * .1, .055, .075, { grav: 1.3, drag: .945, wind: 2.8 }) }));
       const bell = mesh(new T.SphereGeometry(.02, 8, 6), toon('#ffc94a'), this.torso); bell.position.set(.13, -.06, .1);
     } else {
       this.masks = [mask(false), mask(true)]; this.faceMat.map = this.masks[0]; f.scale.set(1.07, 1.08, 1.08); f.position.z = .003;
@@ -123,14 +125,16 @@ export class Fighter {
       const saya = mesh(new T.CapsuleGeometry(.021, .78, 4, 8), toon('#7a1420', who), g); this.saya = saya;
     }
     if (me) { this.saya = mesh(new T.CapsuleGeometry(.02, .76, 4, 8), toon('#1f2a4a', who), g); }
-    this.tails = [-1.5, -.5, .5, 1.5].map(s => ({ s, r: new Ribbon(scene, Math.abs(s) > 1 ? M.trim : M.coat, 6, me ? .42 : .66, .07, me ? .1 : .115, { grav: 7, drag: .86, wind: .7 }) }));
+    this.tails = [-1.5, -.5, .5, 1.5].map(s => ({ s, r: new Ribbon(scene, Math.abs(s) > 1 ? M.trim : M.coat, 6, me ? .42 : .66, .07, me ? .1 : .115, { grav: me ? 4 : 6.4, drag: me ? .92 : .87, wind: me ? 1.1 : .7 }) }));
     this.sword = katana(me ? '#e8c35a' : '#b98a3a', me ? '#b3202a' : '#1f1a2a'); g.add(this.sword); this.tip = V(); this.hilt = V();
   }
   look(n) { if (this.faces && this.lookNow !== n) { this.lookNow = n; this.faceMat.map = this.faces[n]; this.faceMat.needsUpdate = true; } }
   phase(n) { if (this.me) return; this.hat.visible = n < 2; this.wild.visible = n >= 2; this.faceMat.map = this.masks[n > 2 ? 1 : 0]; this.faceMat.needsUpdate = true; }
+  // Stands on a circle round the middle of the fight: a is where on it, d how far out, x and z the ground gained.
+  stand(a, d, x = 0, z = 0) { this.turn = a; this.root.set(Math.sin(a) * d + x, 0, Math.cos(a) * d + z); this.g.position.copy(this.root); this.g.rotation.y = a + (this.me ? Math.PI : 0); }
   L(a) { return V(a[0] * this.s, a[1], a[2]); }
   // Where the blade is in the world, without moving anything: used to draw smooth trails.
-  blade(q) { const y = q.p[1] - .93, h = this.L([q.p[0] + q.h[0], q.h[1] + y, q.p[2] + q.h[2]]), b = this.L(q.b).normalize(), w = v => { v.multiplyScalar(this.k); if (this.me) { v.x *= -1; v.z *= -1; } return v.add(this.root); }; return [w(h.clone().addScaledVector(b, .32)), w(h.clone().addScaledVector(b, .98))]; }
+  blade(q) { const y = q.p[1] - .93, h = this.L([q.p[0] + q.h[0], q.h[1] + y, q.p[2] + q.h[2]]), b = this.L(q.b).normalize(), w = v => { return v.multiplyScalar(this.k).applyAxisAngle(UP, this.g.rotation.y).add(this.root); }; return [w(h.clone().addScaledVector(b, .32)), w(h.clone().addScaledVector(b, .98))]; }
   pose(q, t, dt, wind) {
     q = copy(q); const s = this.s, y = q.p[1] - .93, p = this.L(q.p), up = V(q.roll * s, 1, q.lean).normalize(), yaw = -q.yaw * s;
     const br = Math.sin(t * 2.2 + (this.me ? 0 : 1.4)) * .008; up.multiplyScalar(1 + br);
@@ -148,9 +152,9 @@ export class Fighter {
     this.sword.position.copy(H); const N = V().crossVectors(b, Math.abs(b.y) > .9 ? V(1, 0, 0) : UP).normalize(); this.sword.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(V().crossVectors(b, N), b, N));
     const sa = p.clone().addScaledVector(X, -.17 * s).addScaledVector(Z, .02), sd = V(-.25 * s, -.35, -1).normalize(); this.saya.position.copy(sa).addScaledVector(sd, .26); this.saya.quaternion.setFromUnitVectors(UP, sd);
     this.g.updateMatrixWorld(true); this.hilt.set(0, .3, 0).applyMatrix4(this.sword.matrixWorld); this.tip.set(0, .97, 0).applyMatrix4(this.sword.matrixWorld);
-    const back = V(0, 0, this.me ? 1 : -1), side = V(1, 0, 0), wX = X.clone(); if (this.me) wX.multiplyScalar(-1).setY(-wX.y);
+    const round = v => v.applyAxisAngle(UP, this.turn), back = round(V(0, 0, this.me ? 1 : -1)), side = round(V(1, 0, 0)), wX = X.clone(); if (this.me) wX.multiplyScalar(-1).setY(-wX.y);
     for (const r of this.hair) r.r.step(r.at.clone().applyMatrix4(hd.matrixWorld), side, back, dt, t, wind);
-    for (const r of this.cloth) r.r.step(r.at.clone().applyMatrix4(this.torso.matrixWorld), V(.25, .95, .1).normalize(), back, dt, t, wind);
-    for (const r of this.tails) { const a = r.s * .62; r.r.step(V(Math.sin(a) * .145, -.03, -Math.cos(a) * .115).applyMatrix4(this.torso.matrixWorld), V(Math.cos(a) * wX.x || .1, 0, Math.sin(a) * .8).normalize(), back, dt, t, wind); }
+    for (const r of this.cloth) r.r.step(r.at.clone().applyMatrix4(this.torso.matrixWorld), round(V(.25, .95, .1)).normalize(), back, dt, t, wind);
+    for (const r of this.tails) { const a = r.s * .62; r.r.step(V(Math.sin(a) * .145, -.03, -Math.cos(a) * .115).applyMatrix4(this.torso.matrixWorld), round(V(Math.cos(a) * wX.x || .1, 0, Math.sin(a) * .8)).normalize(), back, dt, t, wind); }
   }
 }

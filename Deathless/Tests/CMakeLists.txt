@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 enable_testing()
 
-foreach(Suite GestureRecognizer TouchGestures DeflectTiming Posture DefenseResolver Exchange Strike PlayerCombat Balance Duel StrokeInput Drawing Flick)
+foreach(Suite GestureRecognizer TouchGestures DeflectTiming Posture DefenseResolver Exchange Strike PlayerCombat Balance Duel StrokeInput Drawing Flick Footwork)
 	add_executable(${Suite}Tests ${Suite}Tests.cpp)
 	target_include_directories(${Suite}Tests PRIVATE ../Source/Deathless/Public)
 	if(NOT MSVC)

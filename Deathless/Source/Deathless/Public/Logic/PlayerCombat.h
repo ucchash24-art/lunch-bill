@@ -15,7 +15,7 @@
 
 namespace Deathless
 {
-	enum class ECombatEvent { Defended, StrikeStarted, StrikeLanded, StrikeStopped, PostureBroken, Defeated };
+	enum class ECombatEvent { Defended, StrikeStarted, StrikeLanded, StrikeStopped, PostureBroken, Defeated, Stepped };
 
 	struct FStrike
 	{
@@ -35,6 +35,7 @@ namespace Deathless
 		FDefenseOutcome Defense; // Defended only
 		FExchangeEffect Effect;  // Defended only; the attacker's share is for the caller to apply
 		FStrike Strike;          // Strike events only
+		ESwipeDirection Step = ESwipeDirection::None; // Stepped only
 	};
 
 	struct FPlayerCombatConfig
@@ -50,6 +51,7 @@ namespace Deathless
 		int SealCuts = 4;              // flicks that cut a seal apart
 		double HardFlick = 7.0;        // screen short sides per second
 		double LongestStroke = 2.5;    // a stroke begun during an opening still uses it
+		double StepSeconds = 0.28;     // from one step to the next
 		double HitStun = 0.35;         // stops attacking, never defending
 		FDefenseConfig Defense;
 		FPostureConfig Posture;
@@ -117,6 +119,26 @@ namespace Deathless
 			{
 				Queued = FQueuedStrike{Time, Drawing, Time};
 			}
+		}
+
+		// Moves the feet. It answers at once, cutting short the recovery of a cut that has landed.
+		// Before the cut lands, or straight after another step, it waits its turn.
+		FAttemptFeedback Step(ESwipeDirection Direction, double Onset, double Recognized)
+		{
+			AdvanceTo(Recognized);
+			if (IsDefeated() || Direction == ESwipeDirection::None)
+			{
+				return {};
+			}
+			if (Strike && !bStrikeLanded && Resolver.HasThreat(Onset)
+				&& Onset <= Strike->StartTime + StrikeTiming(Strike->Kind, Strike->Drawing).CancelUntil)
+			{
+				StopStrike(Recognized);
+			}
+			QueuedStep = FQueuedStep{Recognized, Direction, Onset};
+			StepFeedback = {};
+			AdvanceTo(Recognized);
+			return StepFeedback;
 		}
 
 		void Tap(double Time)
@@ -210,6 +232,13 @@ namespace Deathless
 			double Onset;
 		};
 
+		struct FQueuedStep
+		{
+			double Time;
+			ESwipeDirection Direction;
+			double Onset;
+		};
+
 		struct FOpening
 		{
 			EStrikeKind Kind;
@@ -222,7 +251,7 @@ namespace Deathless
 		{
 			while (!IsDefeated())
 			{
-				const double Next = std::min({NextStrikeStart(), NextStrikeContact(), Resolver.GetNextDecisionTime().value_or(Never)});
+				const double Next = std::min({NextStepStart(), NextStrikeStart(), NextStrikeContact(), Resolver.GetNextDecisionTime().value_or(Never)});
 				const double Step = std::min(Next, Now);
 				bool bDecided = false;
 				for (const FDefenseOutcome& Outcome : Resolver.Advance(Step))
@@ -243,11 +272,16 @@ namespace Deathless
 					const FStrikeTiming Timing = StrikeTiming(Strike->Kind, Strike->Drawing);
 					Emit(ECombatEvent::StrikeLanded, Strike->ContactTime).Strike = *Strike;
 					bStrikeLanded = Strike->Hit >= Timing.Hits;
+					StrikeLandedAt = Strike->ContactTime;
 					if (!bStrikeLanded)
 					{
 						++Strike->Hit;
 						Strike->ContactTime += Timing.HitGap;
 					}
+				}
+				else if (NextStepStart() <= Step)
+				{
+					StartStep(NextStepStart());
 				}
 				else if (NextStrikeStart() <= Step)
 				{
@@ -262,6 +296,38 @@ namespace Deathless
 		}
 
 		double NextStrikeContact() const { return Strike && !bStrikeLanded ? Strike->ContactTime : Never; }
+
+		double NextStepStart()
+		{
+			if (!QueuedStep)
+			{
+				return Never;
+			}
+			double Start = std::max({QueuedStep->Time, StepFreeAt, StrikeLandedAt});
+			if (Strike && !bStrikeLanded) { return Never; } // the blade is on its way; the step follows it
+			if (Strike && Strike->Drawing.Link == 5) { Start = std::max(Start, StrikeFreeAt); }
+			if (Posture.IsBroken()) { Start = std::max(Start, Posture.GetBreakEnd()); }
+			if (Start > QueuedStep->Time + Config.InputBuffer + TimeTolerance)
+			{
+				QueuedStep.reset();
+				return Never;
+			}
+			return Start;
+		}
+
+		void StartStep(double Time)
+		{
+			const FQueuedStep Next = *QueuedStep;
+			QueuedStep.reset();
+			StepFreeAt = Time + Config.StepSeconds;
+			if (Strike && StrikeFreeAt > Time)
+			{
+				StrikeFreeAt = Time;
+				Resolver.SetBusy(Time, Time, EBusyReason::None);
+			}
+			StepFeedback = Resolver.Step(Next.Direction, Next.Onset, Time);
+			Emit(ECombatEvent::Stepped, Time).Step = Next.Direction;
+		}
 
 		double NextStrikeStart()
 		{
@@ -451,6 +517,10 @@ namespace Deathless
 		std::vector<FCombatEvent> Events;
 		std::optional<FStrike> Strike;
 		std::optional<FQueuedStrike> Queued;
+		std::optional<FQueuedStep> QueuedStep;
+		FAttemptFeedback StepFeedback;
+		double StepFreeAt = -Never;
+		double StrikeLandedAt = -Never;
 		std::optional<FOpening> Opening;
 		std::optional<FOpening> Deathblow;
 		int Cracks = 0;      // cuts made in the current seal

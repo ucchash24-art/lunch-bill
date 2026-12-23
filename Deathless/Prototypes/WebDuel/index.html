@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Deathless duel test</title>
-<meta name="claude:search" content="A playable 3D samurai duel for phone or computer, controlled by flicks. Every flick is an instant sword cut at the angle of the finger; quick flicks chain into a five-cut flurry with a finisher, and a loop is a spin. Flick as the masked ronin strikes to deflect him, cut his painted seals apart, and fight through dusk, storm and snow. Also: parry game, gesture combat, swipe sword fighting.">
+<meta name="claude:search" content="A playable 3D samurai duel for phone or computer, controlled by flicks. Every flick is an instant sword cut at the angle of the finger; quick flicks chain into a five-cut flurry with a finisher, and a loop is a spin. The other thumb steps left and right to slip past a blow and cut the ronin from his open side. Flick as he strikes to deflect him, cut his painted seals apart, and fight through dusk, storm and snow. Also: parry game, gesture combat, swipe sword fighting.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
 <style>
@@ -18,7 +18,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .life{position:absolute;width:min(330px,34vw)}.foe{top:max(12px,env(safe-area-inset-top))}.me{bottom:max(14px,env(safe-area-inset-bottom))}
 .life b{display:block;font:400 15px/1.3 var(--show);text-shadow:0 2px 0 var(--ink),0 0 6px var(--ink)}
 .bar{height:10px;background:#170c14d9;position:relative;overflow:hidden;transform:skewX(-24deg);border:2px solid var(--ink);outline:1px solid #fff1d899}
-.bar i{position:absolute;inset:0;transform-origin:0 50%;background:var(--bone)}.foe .bar i{background:#ff5a3c}.life .bar.p{height:8px;width:88%;margin-top:4px}.life .bar.p i{background:var(--gold)}
+.bar i{position:absolute;inset:0;transform-origin:0 50%;background:var(--bone)}.foe .bar i{background:#ff5a3c}.foe .bar #eg{background:#fff1d8}.life .bar.p{height:8px;width:88%;margin-top:4px}.life .bar.p i{background:var(--gold)}
 #talk{position:absolute;left:0;top:62px;max-width:min(330px,60vw);font-weight:700;font-size:17px;line-height:1.3;padding:5px 12px;background:var(--bone);color:var(--ink);clip-path:polygon(0 0,100% 6%,97% 100%,3% 94%);opacity:0}
 #say{position:fixed;right:4%;top:20%;width:34%;text-align:center;pointer-events:none;font:400 clamp(22px,6.4vmin,42px)/1.1 var(--show);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;opacity:0}
 #say small{display:block;font:700 clamp(15px,3.9vmin,21px)/1.4 "Zen Kaku Gothic New",system-ui,sans-serif;-webkit-text-stroke:5px var(--ink)}
@@ -32,9 +32,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 @media(orientation:landscape){#coach{left:62%;right:2%;bottom:6%}}
 @media(orientation:portrait){.panel{align-content:end;background:linear-gradient(0deg,#170c14f2 0 50%,#170c1400 74%)}.life{width:min(330px,62vw)}#say{left:0;right:0;width:auto;top:17%}#talk{top:58px}#skip{top:auto;right:10px;bottom:74px}#coach{bottom:15%}}
 h1{font:400 clamp(34px,11vmin,52px)/1.05 var(--show);margin:0}p{margin:0}
-#moves{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0;padding:0;list-style:none;width:100%}#moves li{text-align:center;font-weight:700;font-size:14px;line-height:1.2}#moves svg{display:block;width:44px;height:44px;margin:0 auto;fill:none;stroke:var(--gold);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+#moves{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0;padding:0;list-style:none;width:100%}#moves li{text-align:center;font-weight:700;font-size:14px;line-height:1.2}#moves svg{display:block;width:44px;height:44px;margin:0 auto;fill:none;stroke:var(--gold);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
 .row{display:flex;flex-wrap:wrap;gap:9px}
 button.b{font:700 16px/1 "Zen Kaku Gothic New",system-ui,sans-serif;min-height:46px;padding:0 17px;border:2px solid var(--bone);background:none;color:var(--bone);cursor:pointer}
+.set{gap:6px}.set button.b{font-size:14px;padding:0 11px;min-height:44px}
+@media(max-height:430px){.panel{gap:8px;padding-top:8px;padding-bottom:8px}#moves svg{width:32px;height:32px}#moves li{font-size:13px;line-height:1.15}#lead{font-size:15px;line-height:1.35}h1{font-size:32px}}
 button.b.go{background:var(--red);border-color:var(--red);font-size:19px;padding:0 30px}button.b[aria-pressed=true]{background:var(--bone);color:var(--ink)}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 </style>
@@ -42,17 +44,17 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 <body>
 <canvas id="stage" aria-label="Sword duel"></canvas><canvas id="ink"></canvas><div id="edge"></div><div id="cut"></div>
 <div id="hud" hidden>
-  <div class="life foe"><b>Kagero <span id="phase">1 of 3</span></b><div class="bar"><i id="eh"></i></div><div class="bar p"><i id="ep"></i></div></div><div id="talk"></div>
+  <div class="life foe"><b>Kagero <span id="phase">1 of 3</span></b><div class="bar"><i id="eg"></i><i id="eh"></i></div><div class="bar p"><i id="ep"></i></div></div><div id="talk"></div>
   <div class="life me"><b>Suzu</b><div class="bar"><i id="ph"></i></div><div class="bar p"><i id="pp"></i></div></div>
 </div>
 <div id="say" role="status"></div><div id="coach"></div>
 <button id="pause" aria-label="Pause" hidden></button><button id="skip" hidden>Skip practice</button>
 <section class="panel" id="menu">
   <h1 id="title">Deathless</h1>
-  <p id="lead">Flick to cut. Flick as his blade lands to turn it aside, then cut him down while he reels.</p>
+  <p id="lead">One thumb cuts, the other steps. Flick as his blade lands to turn it aside, or step past it and cut his open side.</p>
   <ul id="moves"></ul>
   <div class="row"><button class="b go" id="go">Loading</button><button class="b" id="practice">Practise</button><button class="b" id="copy" hidden>Copy results</button><button class="b" id="fix" hidden></button></div>
-  <div class="row"><button class="b" id="strict" aria-pressed="false">Strict timing</button><button class="b" id="hints" aria-pressed="true">Guides</button></div>
+  <div class="row set"><button class="b" id="strict" aria-pressed="false">Strict timing</button><button class="b" id="hints" aria-pressed="true">Guides</button><button class="b" id="flash" aria-pressed="true">Flashes</button><button class="b" id="swap" aria-pressed="false">Swap thumbs</button></div>
 </section>
 <script src="rules.js"></script>
 <script type="module" src="game.js"></script>

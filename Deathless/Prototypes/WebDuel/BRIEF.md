@@ -14,7 +14,11 @@ RESULT:     Round 1, December 2026: retune. The player found the controls hard t
             Round 2, December 2026: retune. Any drawing was performed when the finger lifted. It ran
             smoothly on the Pixel 8, but the moves did not feel nice and the controls were not intuitive.
             The player asked for flick-based combat.
-            Round 3: every flick cuts at once and chains into a flurry. Waiting for a playtest.
+            Round 3, December 2026: retune. The sword does follow the finger, but cuts did not feel strong.
+            The player asked for airier motion, heavier impacts, impact frames, heavy sound, and left and
+            right movement to evade and find better openings. An ordinary cut had measured about -34 dB
+            above 250 Hz, almost silent on a phone; it is now about -18 dB.
+            Round 4: footwork, impact frames, heavier hits and rebuilt sound. Waiting for a playtest.
 ```
 
 | File | Holds |

@@ -33,11 +33,13 @@ namespace Deathless
 			A.PostureDamage = 24.0;
 			break;
 		case EAttackFamily::SlashRight:
+			A.StepDirections = DirectionBit(EDir::Left); // away from the side it comes from
 			A.Answer = EDir::Right;
 			A.EvadeDirections = DirectionBit(EDir::Down);
 			A.Damage = 16.0;
 			break;
 		case EAttackFamily::SlashLeft:
+			A.StepDirections = DirectionBit(EDir::Right); // away from the side it comes from
 			A.Answer = EDir::Left;
 			A.EvadeDirections = DirectionBit(EDir::Down);
 			A.Damage = 16.0;

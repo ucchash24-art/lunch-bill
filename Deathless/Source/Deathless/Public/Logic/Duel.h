@@ -35,12 +35,13 @@ namespace Deathless
 		FStrikeEffect Strike; // StrikeResolved
 		EEnemyStance Stance = EEnemyStance::Guarding;
 		int Phase = 1;
+		int Flank = 0; // where the player stood: -1 or 1 is beside him
 	};
 
 	struct FDuelConfig
 	{
 		// Drawing a technique takes longer than pressing a button, so openings last longer.
-		FDuelConfig() { Player.CounterSeconds = 0.9; Player.PunishSeconds = 0.8; Player.Defense.bAnyDirection = true; Player.Defense.SigilLead = 3.0; }
+		FDuelConfig() { Player.CounterSeconds = 0.9; Player.PunishSeconds = 0.8; Player.Defense.bAnyDirection = true; Player.Defense.bFeetApart = true; Player.Defense.SigilLead = 3.0; }
 
 		FPlayerCombatConfig Player;
 		double WindowScale = 1.0;    // difficulty and accessibility
@@ -77,6 +78,11 @@ namespace Deathless
 			AdvanceTo(Recognized);
 			return bOver ? FAttemptFeedback{} : Player.Flick(Cut, Onset, Recognized);
 		}
+		FAttemptFeedback Step(ESwipeDirection Direction, double Onset, double Recognized)
+		{
+			AdvanceTo(Recognized);
+			return bOver ? FAttemptFeedback{} : Player.Step(Direction, Onset, Recognized);
+		}
 		void Attack(const FDrawing& Drawing, double Time)
 		{
 			AdvanceTo(Time);
@@ -110,6 +116,8 @@ namespace Deathless
 		double GetEnemyHealth() const { return std::max(0.0, EnemyHealth) / MaxEnemyHealth(); }      // 0 to 1
 		double GetEnemyPosture() const { return bBroken ? 1.0 : Posture.GetValue() / MaxEnemyPosture(); } // 0 to 1
 		int GetPhase() const { return Phase; }
+		// Beside him, and he has not turned yet: -1 left, 1 right, 0 when he faces you.
+		int GetFlank() const { return Flank; }
 		bool IsOver() const { return bOver; }
 
 	private:
@@ -132,6 +140,7 @@ namespace Deathless
 				OnPlayer(Event);
 				if (bOver) { return; }
 			}
+			FaceThePlayer(Now);
 			Posture.Advance(Now);
 			if (bBroken && Now >= BrokenUntil)
 			{
@@ -182,6 +191,12 @@ namespace Deathless
 					}
 				}
 				break;
+			case ECombatEvent::Stepped:
+				if (Event.Step == ESwipeDirection::Left || Event.Step == ESwipeDirection::Right)
+				{
+					if (!CanTurn(Event.Time)) { Flank = std::clamp(Flank + (Event.Step == ESwipeDirection::Right ? 1 : -1), -1, 1); }
+				}
+				break;
 			case ECombatEvent::StrikeLanded:
 				ResolveStrike(Event);
 				break;
@@ -197,7 +212,7 @@ namespace Deathless
 		void ResolveStrike(const FCombatEvent& Event)
 		{
 			const EEnemyStance Stance = StanceAt(Event.Time);
-			const FStrikeEffect Effect = ComputeStrikeEffect(Event.Strike.Kind, Stance, Event.Strike.Drawing);
+			const FStrikeEffect Effect = ComputeStrikeEffect(Event.Strike.Kind, Stance, Event.Strike.Drawing, Flank != 0);
 			FDuelEvent& Out = Emit(EDuelEvent::StrikeResolved, Event.Time);
 			Out.Player = Event;
 			Out.Strike = Effect;
@@ -313,6 +328,32 @@ namespace Deathless
 			return Time < Planned.front().ContactTime - 0.15 ? EEnemyStance::WindingUp : EEnemyStance::Striking;
 		}
 
+		// He keeps you in front of him whenever he is free to, and while he winds up. Once a blow is
+		// on its way his feet are planted, and they stay so until he has recovered from it.
+		bool CanTurn(double Time) const
+		{
+			switch (StanceAt(Time))
+			{
+			case EEnemyStance::Guarding:
+				return true;
+			case EEnemyStance::WindingUp:
+			case EEnemyStance::Striking:
+				for (size_t I = 0; I < Planned.size(); ++I)
+				{
+					const double Contact = Planned[I].ContactTime;
+					if (Time <= Contact + TimeTolerance) { return Time < Contact - PlantSeconds && (I == 0 || Time > Planned[I - 1].ContactTime + PlantSeconds); }
+				}
+				return false;
+			default:
+				return false;
+			}
+		}
+
+		void FaceThePlayer(double Now)
+		{
+			if (Flank != 0 && CanTurn(Now)) { Flank = 0; }
+		}
+
 		double MaxEnemyHealth() const { return Config.EnemyHealth + Config.EnemyPerPhase * (Phase - 1); }
 		double MaxEnemyPosture() const { return Config.EnemyPosture + Config.EnemyPerPhase * (Phase - 1); }
 
@@ -336,11 +377,13 @@ namespace Deathless
 			Event.Type = Type;
 			Event.Time = Time;
 			Event.Phase = Phase;
+			Event.Flank = Flank;
 			Events.push_back(Event);
 			return Events.back();
 		}
 
 		static constexpr double RecoverSeconds = 0.75;
+		static constexpr double PlantSeconds = 0.32; // before contact
 
 		FDuelConfig Config;
 		FPlayerCombat Player;
@@ -356,6 +399,7 @@ namespace Deathless
 		int Phase = 1;
 		int LastId = 0;
 		int LessonStep = 0;
+		int Flank = 0;
 		bool bBroken = false;
 		bool bOver = false;
 	};
