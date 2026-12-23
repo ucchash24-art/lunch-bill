@@ -1,8 +1,8 @@
 # Web duel: is the deflection fun on a phone?
 
 ```text
-QUESTION:   Is reading an attack and drawing the right answer at the right moment fun on a Pixel 8?
-CORE VERB:  Draw a line to deflect, then draw anything to counter.
+QUESTION:   Is reading an attack and flicking at the right moment fun on a Pixel 8?
+CORE VERB:  Flick to deflect, then flick fast to cut him down.
 THROWAWAY:  The page, drawing and sound, yes. The rules are the real ones, compiled from
             Source/Deathless/Public/Logic. This is not the Android game, and does not replace it.
 KEEP IF:    You deflect on purpose within 30 s, and start another fight without being asked.
@@ -11,7 +11,10 @@ KILL IF:    A clean deflect still feels flat after retuning.
 RESULT:     Round 1, December 2026: retune. The player found the controls hard to understand,
             single swipes unreliable, and wanted more varied attacks and animation, characters
             with personality and a better setting. Slow swipes had been read as a guard.
-            Round 2: any drawing is performed as drawn; attacks, art and practice rebuilt. Waiting for a playtest.
+            Round 2, December 2026: retune. Any drawing was performed when the finger lifted. It ran
+            smoothly on the Pixel 8, but the moves did not feel nice and the controls were not intuitive.
+            The player asked for flick-based combat.
+            Round 3: every flick cuts at once and chains into a flurry. Waiting for a playtest.
 ```
 
 | File | Holds |

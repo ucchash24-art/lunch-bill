@@ -41,11 +41,14 @@ namespace Deathless
 	{
 		double MaxHealth = 100.0;
 		double InputBuffer = 0.25;     // how long an early tap is remembered
+		double SpinBuffer = 0.60;      // how long a spin is remembered
 		double CounterSeconds = 0.60;  // after a perfect deflect
 		double PunishSeconds = 0.50;   // after a perfect evade
 		double ChainSeconds = 0.35;    // pause that ends a run of strikes
 		double WhirlRest = 2.5;        // before a whirl can turn blades aside again
 		int SmashTier = 4;             // a drawing this strong breaks any seal
+		int SealCuts = 4;              // flicks that cut a seal apart
+		double HardFlick = 7.0;        // screen short sides per second
 		double LongestStroke = 2.5;    // a stroke begun during an opening still uses it
 		double HitStun = 0.35;         // stops attacking, never defending
 		FDefenseConfig Defense;
@@ -82,9 +85,6 @@ namespace Deathless
 			return {};
 		}
 
-		// Is something close enough that a line should defend at once?
-		bool WantsQuickCut(double Now, double Lead) const { return Resolver.HasThreatWithin(Now, Lead) && !Resolver.HasSigil(Now); }
-
 		// Defends if an attack is close, otherwise strikes in that direction. A diagonal line
 		// offers a second direction, used when it is the one that answers the attack.
 		FAttemptFeedback Flick(ESwipeDirection Direction, double Onset, double Recognized, ESwipeDirection Alternate = ESwipeDirection::None)
@@ -92,6 +92,31 @@ namespace Deathless
 			FDrawing Cut = PlainCut(Direction);
 			Cut.Alternate = Alternate;
 			return Answer(Cut, Onset, Recognized);
+		}
+
+		// A flick as it happens: it defends, cuts at a seal, or strikes and joins the flurry.
+		FAttemptFeedback Flick(const FDrawing& Cut, double Onset, double Recognized)
+		{
+			AdvanceTo(Recognized);
+			if (!IsDefeated() && Resolver.HasSigil(Recognized))
+			{
+				const int Id = Resolver.NextOpenId();
+				Cracks = Id == CrackedId ? Cracks + 1 : 1;
+				CrackedId = Id;
+				if (Cracks < Config.SealCuts) { return {EAttemptVerdict::Cracked, Id, double(Cracks)}; }
+				return Resolver.BreakSigil(Recognized);
+			}
+			return Answer(Cut, Onset, Recognized);
+		}
+
+		// Strikes without trying to defend.
+		void Attack(const FDrawing& Drawing, double Time)
+		{
+			AdvanceTo(Time);
+			if (!IsDefeated())
+			{
+				Queued = FQueuedStrike{Time, Drawing, Time};
+			}
 		}
 
 		void Tap(double Time)
@@ -246,7 +271,8 @@ namespace Deathless
 				return Never;
 			}
 			const double Start = std::max({Queued->Time, StrikeFreeAt, StrikeBlockedUntil});
-			if (Start > Queued->Time + Config.InputBuffer + TimeTolerance)
+			// A loop takes effort to draw, so its spin waits out even a finisher.
+			if (Start > Queued->Time + (Queued->Drawing.HasSpin() ? Config.SpinBuffer : Config.InputBuffer) + TimeTolerance)
 			{
 				Queued.reset();
 				return Never;
@@ -262,6 +288,7 @@ namespace Deathless
 			Next.Direction = Next.Drawing.Direction;
 			Next.Chain = Chain > 0 && Time <= StrikeFreeAt + Config.ChainSeconds + TimeTolerance ? Chain + 1 : 1;
 			Next.StartTime = Time;
+			JoinFlurry(Next);
 			const FStrikeTiming Timing = StrikeTiming(Next.Kind, Next.Drawing);
 			Next.ContactTime = Time + Timing.Contact;
 
@@ -276,6 +303,50 @@ namespace Deathless
 			Resolver.SetCover(Time, bCovers ? StrikeFreeAt : Time - 1.0, bWhirl);
 			if (bWhirl) { WhirlReadyAt = Time + Config.WhirlRest; }
 			Emit(ECombatEvent::StrikeStarted, Time).Strike = Next;
+		}
+
+		// Flicks build on each other: the fifth is a finisher, and a counter or punish lasts for
+		// the whole flurry it began.
+		void JoinFlurry(FStrike& Next)
+		{
+			FDrawing& D = Next.Drawing;
+			if (D.Link == 0)
+			{
+				return;
+			}
+			static constexpr int Length = 5;
+			static constexpr double Powers[Length] = {0.0, 0.1, 0.2, 0.35, 1.0};
+			static constexpr int Tiers[Length] = {1, 1, 2, 3, 5};
+			if (Next.Kind != EStrikeKind::Attack)
+			{
+				Next.Chain = 1; // a new opening starts a new flurry
+			}
+			D.Link = (Next.Chain - 1) % Length + 1;
+			if (D.Link > 1 && Strike && Next.Kind == EStrikeKind::Attack && (Strike->Kind == EStrikeKind::Counter || Strike->Kind == EStrikeKind::Punish))
+			{
+				Next.Kind = Strike->Kind;
+			}
+			D.Power = Powers[D.Link - 1];
+			D.Tier = Tiers[D.Link - 1];
+			if (D.HasSpin())
+			{
+				D.Tier = std::max(D.Tier, 3);
+				D.Power += 0.25;
+			}
+			else if (D.Speed >= Config.HardFlick)
+			{
+				D.Tier = std::min(5, D.Tier + 1);
+				D.Power += 0.15;
+			}
+			D.Power = std::min(1.0, D.Power);
+			if (Next.Kind == EStrikeKind::Deathblow)
+			{
+				D.Tier = 1; // one blow, at once
+			}
+			if (D.Direction == ESwipeDirection::None && !D.HasSpin())
+			{
+				D.Moves[0].Angle = Next.Chain % 2 ? -0.6 : 3.7; // a tap cuts down one way, then back up the other
+			}
 		}
 
 		// The best strike available right now. Using an opening spends it.
@@ -382,6 +453,8 @@ namespace Deathless
 		std::optional<FQueuedStrike> Queued;
 		std::optional<FOpening> Opening;
 		std::optional<FOpening> Deathblow;
+		int Cracks = 0;      // cuts made in the current seal
+		int CrackedId = -1;
 		double WhirlReadyAt = -Never;
 		double StrikeFreeAt = -Never;
 		double StrikeBlockedUntil = -Never;

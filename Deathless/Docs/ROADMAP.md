@@ -53,7 +53,7 @@ A miss repeats that beat inside the fight with a slower wind-up. It never stops 
 - [x] Evade, attack, counter and player combat state rules, tested without the engine
 - [x] Enemy attack patterns, the five M1 attacks and a full three-phase duel, tested without the engine
 - [x] First browser feel test on the Pixel 8: retune. Controls unclear, slow swipes ignored, more variety and better art wanted
-- [x] Free drawing as the control, seals and six more attacks, tested without the engine
+- [x] Flick combat with flurries and finishers, seals and six more attacks, tested without the engine
 - [ ] Second browser feel test on the Pixel 8 (`Prototypes/WebDuel`); does not replace the Unreal test
 - [ ] Unreal input component moved to `StrokeInput.h`
 - [ ] Unreal combat component, fighters, enemy attacks and debug overlay

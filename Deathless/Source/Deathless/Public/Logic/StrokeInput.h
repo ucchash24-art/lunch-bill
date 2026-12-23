@@ -55,6 +55,8 @@ namespace Deathless
 		double Size = 0.0;
 		double Power = 0.0; // 0 to 1
 		int Tier = 1;       // 1 to 5
+		int Link = 0;       // a live flick: its place in the flurry, 1 to 5. 0 for a whole drawing
+		double Speed = 0.0; // a live flick: screen short sides per second
 
 		bool HasSpin() const { return std::any_of(Moves.begin(), Moves.begin() + Count, [](const FDrawnMove& M) { return M.Kind == EDrawnMove::Spin; }); }
 	};
@@ -302,6 +304,28 @@ namespace Deathless
 		return D;
 	}
 
+	// One flick, performed the moment it is recognised. The fight decides its place in a flurry.
+	inline FDrawing LiveCut(double Angle, double Speed)
+	{
+		FDrawing D;
+		D.Link = 1;
+		D.Speed = Speed;
+		D.Moves[0].Angle = Angle;
+		const auto [Main, Other] = SplitDirection(std::cos(Angle), std::sin(Angle));
+		D.Direction = Main;
+		D.Alternate = Other;
+		return D;
+	}
+
+	inline FDrawing LiveSpin(double Sign)
+	{
+		FDrawing D;
+		D.Link = 1;
+		D.Shape = EStrokeShape::Circle;
+		D.Moves[0] = {EDrawnMove::Spin, Sign, 1.0};
+		return D;
+	}
+
 	// A tidy drawing of a named shape, for keyboards and gamepads.
 	inline FDrawing TidyDrawing(EStrokeShape Shape, double Size = 0.35)
 	{
@@ -321,6 +345,7 @@ namespace Deathless
 
 	struct FStrokeConfig
 	{
+		bool bLive = false;         // flick combat: cut as the finger moves, never wait for it to lift
 		double CutDistance = 0.05;  // a defensive line counts after this
 		double Slop = 0.025;        // a stroke has begun after this
 		double Still = 0.008;       // creeping further than this is drawing slowly, not holding
@@ -346,6 +371,7 @@ namespace Deathless
 				Fingers[Index].bDown = true;
 				Fingers[Index].PressTime = Time;
 				Fingers[Index].HoldAt = {Time, X, Y};
+				Fingers[Index].SpeedFrom = {Time, X, Y};
 				Fingers[Index].Path.push_back({Time, X, Y});
 			}
 			return {};
@@ -366,6 +392,7 @@ namespace Deathless
 			if (bStillAtStart)
 			{
 				if (StrokeMath::Distance(F.HoldAt, Point) > Config.Still) { F.HoldAt = Point; }
+				F.SpeedFrom = Point;
 				F.Path.front().Time = Time; // the stroke begins when the finger leaves this spot
 				return Events;
 			}
@@ -373,6 +400,20 @@ namespace Deathless
 			{
 				F.bMoving = true;
 				F.bEverMoved = true;
+			}
+
+			if (Config.bLive && Loops(F, Point))
+			{
+				const double Sign = F.Turned > 0.0 ? 1.0 : -1.0;
+				Events.push_back({EStrokeEventKind::Stroke, EStrokeShape::Circle, {}, {}, Time, Time, LiveSpin(Sign)});
+				F.Turned = 0.0;
+				F.bSpun = true;
+				F.bCut = true;
+				F.CutX = std::cos(F.Heading);
+				F.CutY = std::sin(F.Heading);
+				F.Path.assign(1, Point);
+				F.LastStill = Point;
+				return Events;
 			}
 
 			// After a cut, carrying on the same way is still that cut. A turn starts something new.
@@ -391,7 +432,7 @@ namespace Deathless
 			}
 			F.Path.push_back(Point);
 			NoteRest(F, Point);
-			if (bThreat)
+			if (Config.bLive || bThreat)
 			{
 				TryCut(F, Point, Events);
 			}
@@ -409,12 +450,19 @@ namespace Deathless
 			F.bDown = false;
 			double Length = 0.0;
 			for (size_t I = 1; I < F.Path.size(); ++I) { Length += StrokeMath::Distance(F.Path[I - 1], F.Path[I]); }
-			if (F.bMoving && !F.bCut && Length >= Config.CutDistance)
+			if (Config.bLive)
+			{
+				// Too short to have fired yet, but a flick is a flick.
+				const FStrokePoint& A = F.Path.front();
+				const FStrokePoint& B = F.Path.back();
+				if (F.bMoving && !F.bCut && StrokeMath::Distance(A, B) >= Config.Slop) { Cut(F, A, B, Events); }
+			}
+			else if (F.bMoving && !F.bCut && Length >= Config.CutDistance)
 			{
 				const FDrawing D = ReadDrawing(F.Path);
 				Events.push_back({EStrokeEventKind::Stroke, D.Shape, D.Direction, D.Alternate, F.Path.front().Time, Time, D});
 			}
-			else if (!F.bEverMoved && !F.bHolding)
+			if (!F.bEverMoved && !F.bHolding)
 			{
 				Events.push_back({EStrokeEventKind::Tap, {}, {}, {}, F.PressTime, Time, {}});
 			}
@@ -459,8 +507,14 @@ namespace Deathless
 			double PressTime = 0.0;
 			double CutX = 0.0;
 			double CutY = 0.0;
+			double Heading = 0.0; // for loops: the last direction, and how far it has turned
+			double Turned = 0.0;
+			bool bHeading = false;
+			bool bSpun = false;
+			FStrokePoint Turning;
 			FStrokePoint LastStill;
 			FStrokePoint HoldAt;
+			FStrokePoint SpeedFrom; // where the finger really was when the stroke began
 			std::vector<FStrokePoint> Path;
 		};
 
@@ -485,6 +539,49 @@ namespace Deathless
 			}
 		}
 
+		// Has the finger gone smoothly round, almost to where it was heading at first?
+		bool Loops(FFinger& F, const FStrokePoint& Point)
+		{
+			if (F.Turning.Time <= 0.0) { F.Turning = F.HoldAt; }
+			const double D = StrokeMath::Distance(F.Turning, Point);
+			if (D < 0.03)
+			{
+				return false;
+			}
+			const double Now = std::atan2(Point.Y - F.Turning.Y, Point.X - F.Turning.X);
+			const double Step = F.bHeading ? std::remainder(Now - F.Heading, 6.283185307) : 0.0;
+			F.Turning = Point;
+			F.Heading = Now;
+			F.bHeading = true;
+			// A corner, or bending back the other way, is not part of a loop.
+			const bool bSmooth = std::abs(Step) < 1.25 && (Step * F.Turned >= 0.0 || std::abs(Step) < 0.15);
+			F.Turned = bSmooth ? F.Turned + Step : 0.0;
+			F.bSpun = F.bSpun && bSmooth;
+			// Curving round is still the same cut or spin. Only a real turn starts another.
+			if (F.bSpun || (F.bCut && bSmooth && std::abs(Step) < 0.6))
+			{
+				F.CutX = std::cos(Now);
+				F.CutY = std::sin(Now);
+			}
+			return std::abs(F.Turned) >= 3.8;
+		}
+
+		// By value: the path these points came from is about to be cleared.
+		void Cut(FFinger& F, const FStrokePoint A, const FStrokePoint B, FEvents& Events)
+		{
+			const double X = B.X - A.X, Y = B.Y - A.Y, D = std::hypot(X, Y);
+			const auto [Main, Other] = SplitDirection(X, Y);
+			FStrokeEvent E{EStrokeEventKind::Cut, EStrokeShape::Line, Main, Other, std::max(A.Time, B.Time - Config.MaxOnsetLead), B.Time, {}};
+			const FStrokePoint& V = F.SpeedFrom.Time == A.Time ? F.SpeedFrom : A;
+			E.Drawing = LiveCut(std::atan2(Y, X), StrokeMath::Distance(V, B) / std::max(0.004, B.Time - V.Time));
+			Events.push_back(E);
+			F.bCut = true;
+			F.CutX = X / D;
+			F.CutY = Y / D;
+			F.Path.assign(1, B);
+			F.LastStill = B;
+		}
+
 		void TryCut(FFinger& F, const FStrokePoint& Point, FEvents& Events)
 		{
 			if (StrokeMath::Distance(F.Path.front(), Point) < Config.CutDistance && F.Path.size() < 4)
@@ -503,13 +600,7 @@ namespace Deathless
 			{
 				return;
 			}
-			const auto [Main, Other] = SplitDirection(X, Y);
-			Events.push_back({EStrokeEventKind::Cut, EStrokeShape::Line, Main, Other, std::max(F.Path[From].Time, Point.Time - Config.MaxOnsetLead), Point.Time, {}});
-			F.bCut = true;
-			F.CutX = X / std::hypot(X, Y);
-			F.CutY = Y / std::hypot(X, Y);
-			F.Path.assign(1, Point);
-			F.LastStill = Point;
+			Cut(F, FStrokePoint(F.Path[From]), Point, Events);
 		}
 
 		FStrokeConfig Config;

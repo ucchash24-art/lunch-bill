@@ -40,7 +40,7 @@ namespace Deathless
 	struct FDuelConfig
 	{
 		// Drawing a technique takes longer than pressing a button, so openings last longer.
-		FDuelConfig() { Player.CounterSeconds = 0.9; Player.PunishSeconds = 0.8; }
+		FDuelConfig() { Player.CounterSeconds = 0.9; Player.PunishSeconds = 0.8; Player.Defense.bAnyDirection = true; Player.Defense.SigilLead = 3.0; }
 
 		FPlayerCombatConfig Player;
 		double WindowScale = 1.0;    // difficulty and accessibility
@@ -71,6 +71,16 @@ namespace Deathless
 		{
 			AdvanceTo(Recognized);
 			return bOver ? FAttemptFeedback{} : Player.Draw(Drawing, Onset, Recognized);
+		}
+		FAttemptFeedback Flick(const FDrawing& Cut, double Onset, double Recognized)
+		{
+			AdvanceTo(Recognized);
+			return bOver ? FAttemptFeedback{} : Player.Flick(Cut, Onset, Recognized);
+		}
+		void Attack(const FDrawing& Drawing, double Time)
+		{
+			AdvanceTo(Time);
+			if (!bOver) { Player.Attack(Drawing, Time); }
 		}
 		void Tap(double Time)
 		{
@@ -161,7 +171,15 @@ namespace Deathless
 				{
 					// He gives ground until the last cut has landed. An attack already begun is not changed.
 					const FStrikeTiming T = StrikeTiming(Event.Strike.Kind, Event.Strike.Drawing);
-					NextPatternAt = std::max(NextPatternAt, Event.Time + T.Contact + T.HitGap * (T.Hits - 1) + 0.25);
+					const bool bMoreToCome = Event.Strike.Drawing.Link > 0 && Event.Strike.Drawing.Link < 5;
+					const double Until = Event.Time + T.Contact + T.HitGap * (T.Hits - 1) + (bMoreToCome ? 0.50 : 0.25);
+					NextPatternAt = std::max(NextPatternAt, Until);
+					// Reeling from a flurry, he cannot get his guard back up until it ends.
+					const EEnemyStance Stance = StanceAt(Event.Time);
+					if (Event.Strike.Drawing.Link > 0 && (Stance == EEnemyStance::Recovering || Stance == EEnemyStance::Guarding))
+					{
+						StunnedUntil = std::max(StunnedUntil, Until);
+					}
 				}
 				break;
 			case ECombatEvent::StrikeLanded:

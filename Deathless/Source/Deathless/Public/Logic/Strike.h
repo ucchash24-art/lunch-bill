@@ -38,6 +38,14 @@ namespace Deathless
 		}
 		const bool bCounter = Kind == EStrikeKind::Counter, bPunish = Kind == EStrikeKind::Punish;
 		FStrikeTiming T;
+		if (Drawing.Link > 0)
+		{
+			// A flick lands almost at once. Only the finisher takes a breath.
+			T.Contact = (bCounter ? 0.09 : 0.11) + 0.03 * Extra;
+			T.CancelUntil = bCounter ? 0.0 : 0.08;
+			T.FreeFrom = T.Contact + (bCounter || bPunish ? 0.13 : 0.17) + 0.05 * Extra;
+			return T;
+		}
 		T.Contact = (bCounter ? 0.12 : bPunish ? 0.16 : 0.20) + 0.03 * Extra;
 		T.CancelUntil = bCounter ? 0.0 : bPunish ? 0.05 : 0.08;
 		T.Hits = Drawing.Count;
@@ -58,6 +66,21 @@ namespace Deathless
 		const double P = Drawing.Power;
 		const double Heavy = Drawing.Count <= 2 ? 1.0 + 0.3 * P : 1.0; // few big cuts lean on his stance
 		FStrikeEffect E;
+		if (Drawing.Link > 1)
+		{
+			// The first cut of a flurry carries the opening; the rest build towards the finisher.
+			switch (Kind)
+			{
+			case EStrikeKind::Counter: return {(bGuarding ? 1.5 : 3.0) * (1.0 + 3.0 * P), 6.0 * (1.0 + 1.2 * P), Stance == EEnemyStance::WindingUp, false};
+			case EStrikeKind::Punish:  return {bGuarding ? 0.0 : 5.0 * (1.0 + 1.2 * P), 3.0 * (1.0 + P), false, false};
+			default:                   return {bGuarding ? 0.0 : 2.0 * (1.0 + 2.2 * P), (bGuarding ? 0.5 : 1.5) * (1.0 + 1.5 * P), false, false};
+			}
+		}
+		if (Drawing.Link == 1 && Kind == EStrikeKind::Attack)
+		{
+			// Quick and unearned, so it is worth little. Openings are where he is beaten.
+			return {bGuarding ? 0.0 : 4.0 * (1.0 + 2.2 * P), (bGuarding ? 2.0 : 4.0) * (1.0 + 1.5 * P), false, false};
+		}
 		switch (Kind)
 		{
 		case EStrikeKind::Counter:

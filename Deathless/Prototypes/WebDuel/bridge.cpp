@@ -15,16 +15,16 @@ namespace
 	constexpr int MaxEvents = 128;
 	double Buffer[Fields * MaxEvents];
 	std::unique_ptr<FDuel> Duel;
-	FStrokeInput Strokes;
+	FStrokeInput Fresh() { FStrokeConfig C; C.bLive = true; return FStrokeInput(C); }
+	FStrokeInput Strokes = Fresh();
 	double LastTime = 0.0;
-	constexpr double QuickCutLead = 0.34; // a line this close to a blow defends at once
-	std::vector<std::array<double, 11>> Attempts; // direction, verdict, attack, error, busy, shape, from a cut, tier, parts, spins, size
+	std::vector<std::array<double, 9>> Attempts; // direction, verdict, attack, error, busy, shape, from a cut, angle, speed
+
+	FDrawing LiveTap() { FDrawing D; D.Link = 1; return D; }
 
 	void Note(ESwipeDirection Direction, const FAttemptFeedback& F, EStrokeShape Shape, bool bCut, const FDrawing& D = {})
 	{
-		int Spins = 0;
-		for (int I = 0; I < D.Count; ++I) { Spins += D.Moves[size_t(I)].Kind == EDrawnMove::Spin; }
-		Attempts.push_back({double(Direction), double(F.Verdict), double(F.AttackId), F.TimingError, double(F.Busy), double(Shape), double(bCut), double(D.Tier), double(D.Count), double(Spins), D.Size});
+		Attempts.push_back({double(Direction), double(F.Verdict), double(F.AttackId), F.TimingError, double(F.Busy), double(Shape), double(bCut), D.Moves[0].Angle, D.Speed});
 	}
 
 	void Send(const FStrokeInput::FEvents& Events)
@@ -35,10 +35,10 @@ namespace
 			const double Now = std::max(E.RecognizedTime, LastTime);
 			switch (E.Kind)
 			{
-			case EStrokeEventKind::Tap: Duel->Tap(Now); break;
+			case EStrokeEventKind::Tap: Duel->Attack(LiveTap(), Now); break;
 			case EStrokeEventKind::HoldBegin: Duel->BeginGuard(E.OnsetTime, Now); break;
 			case EStrokeEventKind::HoldEnd: Duel->EndGuard(Now); break;
-			case EStrokeEventKind::Cut: Note(E.Direction, Duel->Flick(E.Direction, E.OnsetTime, Now, E.Alternate), E.Shape, true); break;
+			case EStrokeEventKind::Cut: Note(E.Direction, Duel->Flick(E.Drawing, E.OnsetTime, Now), E.Shape, true, E.Drawing); break;
 			case EStrokeEventKind::Stroke: Note(E.Direction, Duel->Draw(E.Drawing, E.OnsetTime, Now), E.Shape, false, E.Drawing); break;
 			}
 		}
@@ -54,17 +54,17 @@ extern "C"
 		Config.bPractice = bPractice != 0;
 		Config.Player.Defense.InputLatency = Latency;
 		Duel = std::make_unique<FDuel>(unsigned(Seed), Config);
-		Strokes = FStrokeInput();
+		Strokes = Fresh();
 		Attempts.clear();
 		LastTime = 0.0;
 	}
 	EMSCRIPTEN_KEEPALIVE void press(int Finger, double T, double X, double Y) { Send(Strokes.Press(Finger, T, X, Y)); }
-	EMSCRIPTEN_KEEPALIVE void move(int Finger, double T, double X, double Y) { Send(Strokes.Move(Finger, T, X, Y, Duel->GetPlayer().WantsQuickCut(std::max(T, LastTime), QuickCutLead))); }
+	EMSCRIPTEN_KEEPALIVE void move(int Finger, double T, double X, double Y) { Send(Strokes.Move(Finger, T, X, Y, false)); }
 	EMSCRIPTEN_KEEPALIVE void release(int Finger, double T) { Send(Strokes.Release(Finger, T)); }
 	EMSCRIPTEN_KEEPALIVE void cancelAll(double T) { Send(Strokes.CancelAll(T)); }
-	EMSCRIPTEN_KEEPALIVE void keyFlick(int Direction, double T) { Note(ESwipeDirection(Direction), Duel->Flick(ESwipeDirection(Direction), T, std::max(T, LastTime)), EStrokeShape::Line, true); }
-	EMSCRIPTEN_KEEPALIVE void keyShape(int Shape, double T) { const FDrawing D = TidyDrawing(EStrokeShape(Shape), 0.7); Note(ESwipeDirection::None, Duel->Draw(D, T, std::max(T, LastTime)), D.Shape, false, D); }
-	EMSCRIPTEN_KEEPALIVE void keyTap(double T) { Duel->Tap(std::max(T, LastTime)); }
+	EMSCRIPTEN_KEEPALIVE void keyFlick(int Direction, double T) { const FDrawing D = LiveCut(PlainCut(ESwipeDirection(Direction)).Moves[0].Angle, 3.0); Note(D.Direction, Duel->Flick(D, T, std::max(T, LastTime)), EStrokeShape::Line, true, D); }
+	EMSCRIPTEN_KEEPALIVE void keySpin(double T) { const FDrawing D = LiveSpin(1.0); Note(ESwipeDirection::None, Duel->Draw(D, T, std::max(T, LastTime)), D.Shape, false, D); }
+	EMSCRIPTEN_KEEPALIVE void keyTap(double T) { Duel->Attack(LiveTap(), std::max(T, LastTime)); }
 	EMSCRIPTEN_KEEPALIVE void keyGuard(int bDown, double T)
 	{
 		const double Now = std::max(T, LastTime);
@@ -99,6 +99,7 @@ extern "C"
 				E.Player.Strike.Drawing.Power, E.Player.Strike.Drawing.Size, double(E.Player.Strike.Drawing.Count)};
 			double* Out = Buffer + Fields * Count++;
 			std::copy(Row, Row + Fields, Out);
+			Out[55] = double(E.Player.Strike.Drawing.Link);
 			for (int I = 0; I < FDrawing::MaxMoves; ++I)
 			{
 				const FDrawnMove& M = E.Player.Strike.Drawing.Moves[size_t(I)];

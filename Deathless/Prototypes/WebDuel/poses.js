@@ -60,4 +60,12 @@ export function cutAt(angle, i, tier) {
     P({ p: [0, .85, z + .1], yaw: 0, lean: .26, h: [.08 * c, 1.24, .76], b: [.15 * c, .1 * s, 1], l: L(z + .1), r: R(z + .1) }),
     P({ p: [.06 * c, .86 + .12 * s + air, z + .16], yaw: .85 * c, lean: .2 - .25 * s, roll: .1 * c, h: [.52 * c * big, 1.24 + .5 * s, .46], b: [.85 * c, .8 * s, .35], l: air ? [-.2, z + .5, .7] : L(z + .16), r: air ? [.22, z - .1, .45] : R(z + .16), hy: -.2 * c })];
 }
-export const spinAt = (dir, i) => ME.spin.map(q => { const r = copy(dir > 0 ? q : flip(q)); r.p[2] += i * .08; r.l[1] += i * .08; r.r[1] += i * .08; return r; });
+
+// Flicks. The blade travels one continuous circle in the plane of the flick, so there is never
+// a stop or a corner in it. th: 0 is contact, facing him; it grows along the cut.
+export function arc(angle, th, link, power, turn = 0) {
+  const c = Math.cos(angle), s = Math.sin(angle), S = Math.sin(th), C = Math.cos(th), back = Math.max(0, -C), z = .2 + Math.min(5, link) * .07 + power * .12, k = link % 2 ? 1 : -1, r = .46 + power * .1, step = .32 + power * .16;
+  return P({ p: [.1 * c * S, .84 - power * .06 + .1 * s * S, z + .1 * S], yaw: .95 * c * S + turn, lean: .14 + .16 * C - .16 * s * S, roll: .1 * c * S,
+    h: [r * c * S + .04, 1.24 + (r + .12) * s * S + back * .42, .28 + .46 * C], b: [c * S, s * S + back * .15, C],
+    l: [-.23, z + k * step * .8 + .05 * S, 0], r: [.25, z - k * step * .8 + .05 * S, 0], hy: -.45 * c * S, hp: -.1 * s * S });
+}

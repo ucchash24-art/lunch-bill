@@ -36,7 +36,7 @@ namespace Deathless
 
 	// Why the player could not defend.
 	enum class EBusyReason { None, Attacking, Evading, PostureBroken };
-	enum class EAttemptVerdict { Accepted, WrongDirection, TooEarly, TooLate, LockedOut, Busy, NoAttack, WrongShape };
+	enum class EAttemptVerdict { Accepted, WrongDirection, TooEarly, TooLate, LockedOut, Busy, NoAttack, WrongShape, Cracked };
 
 	// Told to the player at once, so a mistake is explained when it is made.
 	struct FAttemptFeedback
@@ -62,6 +62,7 @@ namespace Deathless
 		double InputLatency = 0.0;    // measured display and device delay, taken off every input
 		double LockoutSeconds = 0.25; // after pressing too early; restarts on every press during it
 		double EvadeRecovery = 0.28;  // after contact, while the feet land
+		bool bAnyDirection = false;   // a timed flick the wrong way still deflects, but never perfectly
 		double SigilLead = 1.80;      // how early a seal can be answered
 		double MissRelevance = 0.40;  // further than this from any contact is not a missed deflect
 	};
@@ -124,6 +125,18 @@ namespace Deathless
 			return {EAttemptVerdict::Accepted, P.Attack.Id};
 		}
 
+		// A flurry has cut the seal apart.
+		FAttemptFeedback BreakSigil(double Recognized)
+		{
+			const FPending* P = NextOpen();
+			return P ? RespondShape(P->Attack.Sigil, Recognized) : FAttemptFeedback{};
+		}
+		int NextOpenId() const
+		{
+			const FPending* P = NextOpen();
+			return P ? P->Attack.Id : -1;
+		}
+
 		// During a whirl every blade is turned aside; during a leap low attacks pass beneath.
 		void SetCover(double From, double Until, bool bWhirl)
 		{
@@ -156,7 +169,8 @@ namespace Deathless
 				{
 					return {EAttemptVerdict::Busy, Target->Attack.Id, Acted - Target->Attack.ContactTime, Reason};
 				}
-				if (Target->Attack.EvadeDirections & DirectionBit(Direction))
+				const bool bTooLateToStep = Config.bAnyDirection && Target->Attack.bGuardable && Acted > Target->Attack.ContactTime + TimeTolerance;
+				if (!bTooLateToStep && (Target->Attack.EvadeDirections & DirectionBit(Direction)))
 				{
 					return Evade(*Target, Acted, Onset, Recognized);
 				}
@@ -174,6 +188,15 @@ namespace Deathless
 					// Perfect rewards reading the attack, so it only counts on the first attempt.
 					Target->Answer = Judgement.Grade == ETimingGrade::Perfect && !Target->bTriedTooEarly
 						? EDefenseResult::PerfectDeflect : EDefenseResult::GoodDeflect;
+					Target->TimingError = Judgement.Error;
+					Target->AnsweredAt = Recognized;
+					return {EAttemptVerdict::Accepted, Id, Judgement.Error};
+				}
+				// Forgiving a wrong way must not forgive guessing: it has to be the first try, and well timed.
+				if (Config.bAnyDirection && Target->Attack.bGuardable && !Target->bTriedTooEarly && Judgement.Grade == ETimingGrade::Perfect)
+				{
+					Target->State = EState::Answered;
+					Target->Answer = EDefenseResult::GoodDeflect;
 					Target->TimingError = Judgement.Error;
 					Target->AnsweredAt = Recognized;
 					return {EAttemptVerdict::Accepted, Id, Judgement.Error};

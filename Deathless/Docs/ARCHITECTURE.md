@@ -72,25 +72,26 @@ Landscape, two thumbs, no virtual joystick. It mirrors for left-handed players.
 
 The first Pixel 8 playtest found this hard to understand and slow lines were ignored, so the browser duel now uses drawing instead. The table stays until Unreal's input component follows.
 
-### Drawing (built, in the browser duel)
+### Flicks (built, in the browser duel)
 
-**Any drawing works, and she performs it.** `ReadDrawing` turns a path into up to eight moves:
+**Every flick is a cut, performed while the finger is still moving.** It lands 0.09 to 0.11 s later, at the exact angle of the finger.
 
-| In the drawing | Becomes |
+| The finger | The sword |
 |---|---|
-| A straight or gently curved part | A cut at that exact angle |
-| A corner | The start of the next cut |
-| A loop | A spin that turns aside whatever lands during it, then rests 2.5 s |
-| A peak | A cut that also passes over low attacks |
-| Size and number of moves | Power from 0 to 1, shown as five tiers |
+| Flicks, or turns a corner without lifting | Cuts |
+| Flicks again within about a third of a second | The next cut of a flurry; the fifth is a finisher |
+| Flicks faster | The same cut, stronger |
+| Goes round in a loop | A spin that turns aside whatever lands during it, then rests 2.5 s |
+| Taps | A quick cut that never tries to defend |
+| Stays still | Guards |
 
-- Power raises damage and posture pressure. It costs commitment: the move lasts longer, and a plain attack can be punished.
-- After a perfect deflect or evade he gives ground until the last cut has landed, so a big counter is safe. An attack he has already begun is never changed.
-- A stroke begun during an opening keeps it for up to 2.5 s of drawing.
-- With a blade coming, a line fires the moment it is long enough. Everything else is read when the finger lifts.
-- Lines count at any speed. Only a finger that is truly still becomes a guard. A tap is a quick cut.
-- Endless scribbling loses: tested over 60 fights.
-- **Seals.** He paints a shape in the air. Copying it breaks it perfectly and opens a counter. Any drawing of tier 4 or more smashes through, without the counter. Anything weaker can be corrected in time.
+- **Defence.** Near a blow, a flick defends. Towards the blade is a perfect deflect. The wrong way still deflects if it is the first try and closely timed, but earns nothing. Red attacks must be read.
+- **Openings.** After a perfect deflect or evade, the whole flurry counts as the counter or punish, and he gives ground until it ends. An attack he has already begun is never changed.
+- **Unearned flicks** do little damage and recover more slowly. Random mashing won 2 of 280 test fights; a player who reads him won 20 of 20.
+- **Seals.** He paints a shape in the air. Four flicks, any time after he starts painting, cut it apart and open a counter.
+- **Animation.** The blade travels one continuous circle in the plane of the flick, so cuts flow into each other. Hit-stop never delays a new flick.
+
+`ReadDrawing`, which performed whole drawings when the finger lifted, is still in `StrokeInput.h` with its tests, but the duel no longer uses it. The second phone playtest found it unintuitive.
 
 Input Actions are created in code for now, so the project starts without any binary asset. M1 replaces them with `IA_`/`IMC_` assets, which the rebinding menu needs.
 

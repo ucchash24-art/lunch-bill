@@ -23,13 +23,14 @@ export const sfx = {
   swing(f = 700) { hiss(f, .16, .3, f * 3.4, 1.4); },
   glint(red) { tone(red ? 1500 : 3300, .16, red ? .16 : .07, 'sine', red ? 1450 : 3500); if (red) tone(1590, .2, .13, 'sine', 1500); },
   feint() { hiss(1500, .08, .2, 900, 2); },
-  brush() { hiss(1800, .1, .1, 900, .5); }, sealed() { [330, 392, 494].forEach((f, i) => tone(f, .7, .1, 'triangle', f, i * .05)); hiss(400, .8, .25, 1600, 1.5); },
+  sealed() { [330, 392, 494].forEach((f, i) => tone(f, .7, .1, 'triangle', f, i * .05)); hiss(400, .8, .25, 1600, 1.5); },
   shatter() { [1800, 2300, 2900, 3700].forEach((f, i) => tone(f, .7, .13, 'triangle', f * .7, i * .025)); hiss(6000, .4, .8, 1500, .5); },
   broken() { tone(70, .9, .9, 'sine', 34); [900, 1340, 2020].forEach(f => tone(f, .8, .12, 'triangle', f * .6)); hiss(1800, .5, .6, 200, .6); },
   death() { tone(58, 1.6, 1, 'sine', 26); hiss(6000, .9, .7, 150, .5); [1760, 2640].forEach(f => tone(f, 2, .09, 'sine', f, .12)); },
   thunder() { hiss(260, 2.2, .9, 60, .4, 'lowpass', .25); tone(50, 1.8, .5, 'sine', 25, .3); },
   drum(at = 0, v = .55) { tone(92, .4, v, 'sine', 44, at); hiss(300, .05, v * .4, 120, .7, 'bandpass', at); },
-  art(tier) { for (let i = 0; i <= tier; i++) tone(SCALE[Math.min(5, i)] * 2, .5, .09, 'triangle', SCALE[Math.min(5, i)] * 2, i * .045); if (tier > 3) hiss(300, .7, .35, 5000, 1.2); if (tier > 4) sfx.drum(.05, .8); },
+  // Each cut in a flurry is a note higher; the finisher lands on a drum.
+  link(n, hard) { const f = SCALE[Math.min(5, n)] * 2; tone(f, .32, .1, 'triangle', f); hiss(1100 + n * 260, .11, .34 + (hard ? .15 : 0), 5200, 1.1); if (n > 4) { sfx.drum(.02, .8); tone(f * 1.5, .6, .09, 'triangle', f * 1.5, .05); } },
   step() { hiss(500, .07, .12, 200, .7); }
 };
 // Drums and a plucked string, busier each phase.
