@@ -48,6 +48,18 @@ TEST(ADeflectNeverBreaksTheDefender)
 	EXPECT(EffectOf(EDefenseResult::Guarded).bCanBreakDefender);
 }
 
+TEST(AnEvadeCostsNothingButPressuresNobody)
+{
+	for (const auto Result : {EDefenseResult::PerfectEvade, EDefenseResult::Evaded})
+	{
+		const FExchangeEffect E = EffectOf(Result);
+		EXPECT(Near(E.Damage + E.DefenderPosture + E.AttackerPosture, 0.0));
+		EXPECT(!E.bOpensCounter);
+	}
+	EXPECT(EffectOf(EDefenseResult::PerfectEvade).bOpensPunish);
+	EXPECT(!EffectOf(EDefenseResult::Evaded).bOpensPunish);
+}
+
 enum class EStyle { Perfect, Good, Guard, Nothing };
 struct FFightResult { int PlayerBrokeOn = 0; int EnemyBrokeOn = 0; double Damage = 0.0; };
 
@@ -69,7 +81,7 @@ static FFightResult Fight(EStyle Style)
 		A.ContactTime = I * 1.2;
 		Defense.AddAttack(A);
 		const double Press = A.ContactTime - (Style == EStyle::Perfect ? 0.02 : 0.12);
-		if (Style == EStyle::Perfect || Style == EStyle::Good) { Defense.Deflect(A.Answer, Press, Press); }
+		if (Style == EStyle::Perfect || Style == EStyle::Good) { Defense.Respond(A.Answer, Press, Press); }
 		for (const FDefenseOutcome& O : Defense.Advance(A.ContactTime + 0.3))
 		{
 			const FExchangeEffect E = ComputeEffect(O);

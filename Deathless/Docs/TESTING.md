@@ -4,7 +4,7 @@
 
 | Layer | Answers | Runs on | Status |
 |---|---|---|---|
-| Logic tests (`Tests/`) | Are the rules right at every frame rate? | Any machine | 63 tests in 6 suites passing with GCC 13 and Clang 18 on Linux; memory checks clean with GCC |
+| Logic tests (`Tests/`) | Are the rules right at every frame rate? | Any machine | 104 tests in 9 suites passing with GCC 13 and Clang 18 on Linux; memory checks clean with GCC |
 | Unreal automation (`Private/Tests`) | Does it compile, load and connect? | UE 5.9 | 2 written, **never run** |
 | Simulated fights | Does variation repeat or break? | Any machine | From M2 |
 | People playing | Is it fun, fair and readable? | Windows PC and Pixel 8 | From M1 |

@@ -50,7 +50,8 @@ A miss repeats that beat inside the fight with a slower wind-up. It never stops 
 
 - [x] Timing, deflection, guard, posture and exchange rules, tested without the engine
 - [x] Touch gesture rules, tested without the engine
-- [ ] Evade, counter, attack and combat state rules
+- [x] Evade, attack, counter and player combat state rules, tested without the engine
+- [ ] Enemy attack sequence and the five M1 attacks as data
 - [ ] Unreal combat component, fighters, enemy attacks and debug overlay
 - [ ] Playable on PC
 - [ ] Playable by touch on a Pixel 8

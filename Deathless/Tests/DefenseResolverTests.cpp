@@ -22,7 +22,7 @@ struct FOneOverhead
 {
 	FDefenseResolver R;
 	FOneOverhead() { R.AddAttack(Attack(1, 1.0)); }
-	FAttemptFeedback Press(double Time, EDir Direction = EDir::Up) { return R.Deflect(Direction, Time, Time); }
+	FAttemptFeedback Press(double Time, EDir Direction = EDir::Up) { return R.Respond(Direction, Time, Time); }
 	FDefenseOutcome Finish()
 	{
 		const auto Outcomes = R.Advance(5.0);
@@ -148,7 +148,7 @@ TEST(PressingJustAfterBeingHitReportsHowLate)
 TEST(PressingWithNothingIncomingIsNotAMistake)
 {
 	FDefenseResolver R;
-	EXPECT(R.Deflect(EDir::Up, 1.0, 1.0).Verdict == EVerdict::NoAttack);
+	EXPECT(R.Respond(EDir::Up, 1.0, 1.0).Verdict == EVerdict::NoAttack);
 	FOneOverhead S;
 	EXPECT(S.Press(0.2).Verdict == EVerdict::NoAttack);
 	EXPECT(S.Finish().Reason == EHitReason::NoAnswer);
@@ -201,7 +201,7 @@ TEST(UnguardableAttackGoesThroughGuardButCanBeDeflected)
 		FDefenseResolver R;
 		R.AddAttack(A);
 		R.BeginGuard(0.5, 0.5);
-		R.Deflect(EDir::Up, 1.0, 1.0);
+		R.Respond(EDir::Up, 1.0, 1.0);
 		const auto O = R.Advance(2.0);
 		EXPECT(O.size() == 1 && O[0].Result == EDefenseResult::PerfectDeflect);
 	}
@@ -210,7 +210,7 @@ TEST(UnguardableAttackGoesThroughGuardButCanBeDeflected)
 TEST(SwipeIsJudgedOnWhenTheHandMoved)
 {
 	FOneOverhead S;
-	EXPECT(S.R.Deflect(EDir::Up, 0.99, 1.06).Verdict == EVerdict::Accepted);
+	EXPECT(S.R.Respond(EDir::Up, 0.99, 1.06).Verdict == EVerdict::Accepted);
 	const auto O = S.Finish();
 	EXPECT(O.Result == EDefenseResult::PerfectDeflect);
 	EXPECT(Near(O.Time, 1.06));
@@ -221,8 +221,8 @@ TEST(FastTwoHitComboNeedsTwoAnswers)
 	FDefenseResolver R;
 	R.AddAttack(Attack(1, 1.0, EDir::Left));
 	R.AddAttack(Attack(2, 1.2, EDir::Right));
-	EXPECT(R.Deflect(EDir::Left, 0.98, 0.98).AttackId == 1);
-	EXPECT(R.Deflect(EDir::Right, 1.19, 1.19).AttackId == 2);
+	EXPECT(R.Respond(EDir::Left, 0.98, 0.98).AttackId == 1);
+	EXPECT(R.Respond(EDir::Right, 1.19, 1.19).AttackId == 2);
 	const auto O = R.Advance(2.0);
 	EXPECT(O.size() == 2);
 	EXPECT(std::all_of(O.begin(), O.end(), [](const auto& X) { return X.Result == EDefenseResult::PerfectDeflect; }));
@@ -234,15 +234,15 @@ TEST(AMistakeOnOneHitDoesNotCostTheNext)
 		FDefenseResolver R; // wrong direction, then right
 		R.AddAttack(Attack(1, 1.0, EDir::Left));
 		R.AddAttack(Attack(2, 1.2, EDir::Right));
-		EXPECT(R.Deflect(EDir::Up, 0.99, 0.99).Verdict == EVerdict::WrongDirection);
-		EXPECT(R.Deflect(EDir::Right, 1.19, 1.19).Verdict == EVerdict::Accepted);
+		EXPECT(R.Respond(EDir::Up, 0.99, 0.99).Verdict == EVerdict::WrongDirection);
+		EXPECT(R.Respond(EDir::Right, 1.19, 1.19).Verdict == EVerdict::Accepted);
 	}
 	{
 		FDefenseResolver R; // late, then on time
 		R.AddAttack(Attack(1, 1.0));
 		R.AddAttack(Attack(2, 1.3));
-		EXPECT(R.Deflect(EDir::Up, 1.09, 1.09).Verdict == EVerdict::TooLate);
-		EXPECT(R.Deflect(EDir::Up, 1.29, 1.29).Verdict == EVerdict::Accepted);
+		EXPECT(R.Respond(EDir::Up, 1.09, 1.09).Verdict == EVerdict::TooLate);
+		EXPECT(R.Respond(EDir::Up, 1.29, 1.29).Verdict == EVerdict::Accepted);
 	}
 }
 
@@ -251,7 +251,7 @@ TEST(OutcomesComeBackInTimeOrder)
 	FDefenseResolver R;
 	R.AddAttack(Attack(2, 1.05)); // added out of order too
 	R.AddAttack(Attack(1, 1.0));
-	R.Deflect(EDir::Left, 1.03, 1.03);  // dooms attack 1
+	R.Respond(EDir::Left, 1.03, 1.03);  // dooms attack 1
 	const auto O = R.Advance(2.0);
 	EXPECT(O.size() == 2);
 	EXPECT(O.size() == 2 && O[0].Time <= O[1].Time && O[0].Attack.Id == 1);
@@ -272,7 +272,7 @@ TEST(LatencyOffsetShiftsJudgementAndTheDeadline)
 	FDefenseResolver R(Config);
 	R.AddAttack(Attack(1, 1.0));
 	EXPECT(R.Advance(1.10).empty());
-	EXPECT(R.Deflect(EDir::Up, 1.10, 1.10).Verdict == EVerdict::Accepted);
+	EXPECT(R.Respond(EDir::Up, 1.10, 1.10).Verdict == EVerdict::Accepted);
 	const auto O = R.Advance(2.0);
 	EXPECT(O.size() == 1 && Near(O[0].TimingError, 0.05) && O[0].Result == EDefenseResult::PerfectDeflect);
 }
@@ -307,8 +307,8 @@ TEST(OutcomesAreFrameRateIndependent)
 				const double T = Inputs[Next].Time;
 				switch (Inputs[Next].What)
 				{
-				case 0: R.Deflect(EDir::Up, T, T); break;
-				case 1: R.Deflect(EDir::Left, T, T); break;
+				case 0: R.Respond(EDir::Up, T, T); break;
+				case 1: R.Respond(EDir::Left, T, T); break;
 				case 2: R.BeginGuard(T, T); break;
 				default: R.EndGuard(T); break;
 				}
@@ -324,6 +324,113 @@ TEST(OutcomesAreFrameRateIndependent)
 			EXPECT(All[3].Result == EDefenseResult::Hit && Near(All[3].Time, 2.275));
 		}
 	}
+}
+
+// Evades. An overhead is deflected upwards and side-stepped left or right.
+static FIncomingAttack Overhead(int Id, double Contact)
+{
+	FIncomingAttack A = Attack(Id, Contact, EDir::Up);
+	A.EvadeDirections = DirectionBit(EDir::Left) | DirectionBit(EDir::Right);
+	return A;
+}
+
+static FDefenseOutcome AnswerOverhead(EDir Direction, double Time)
+{
+	FDefenseResolver R;
+	R.AddAttack(Overhead(1, 1.0));
+	R.Respond(Direction, Time, Time);
+	const auto O = R.Advance(5.0);
+	EXPECT(O.size() == 1);
+	return O.empty() ? FDefenseOutcome{} : O[0];
+}
+
+TEST(SideStepAvoidsAnOverhead)
+{
+	EXPECT(AnswerOverhead(EDir::Left, 0.95).Result == EDefenseResult::PerfectEvade);
+	EXPECT(AnswerOverhead(EDir::Right, 0.82).Result == EDefenseResult::Evaded);
+	EXPECT(Near(AnswerOverhead(EDir::Left, 0.95).Time, 1.0));
+	EXPECT(AnswerOverhead(EDir::Up, 0.95).Result == EDefenseResult::PerfectDeflect);
+	EXPECT(AnswerOverhead(EDir::Down, 0.95).Reason == EHitReason::WrongDirection);
+}
+
+TEST(SteppingAwayAfterTheBladeLandsIsTooLate)
+{
+	const auto O = AnswerOverhead(EDir::Left, 1.02);
+	EXPECT(O.Result == EDefenseResult::Hit);
+	EXPECT(O.Reason == EHitReason::TooLate);
+}
+
+TEST(SteppingAwayFarTooEarlyGetsCaught)
+{
+	EXPECT(AnswerOverhead(EDir::Left, 0.75).Reason == EHitReason::TooEarly);
+	FDefenseResolver R; // and a second try cannot rescue it
+	R.AddAttack(Overhead(1, 1.0));
+	R.Respond(EDir::Left, 0.65, 0.65);
+	R.Respond(EDir::Left, 0.95, 0.95);
+	const auto O = R.Advance(5.0);
+	EXPECT(O.size() == 1 && O[0].Result == EDefenseResult::Hit);
+}
+
+TEST(EvadeAvoidsWhatGuardCannotStop)
+{
+	FIncomingAttack Thrust = Overhead(1, 1.0);
+	Thrust.bGuardable = false;
+	FDefenseResolver R;
+	R.AddAttack(Thrust);
+	R.Respond(EDir::Right, 0.95, 0.95);
+	const auto O = R.Advance(5.0);
+	EXPECT(O.size() == 1 && O[0].Result == EDefenseResult::PerfectEvade);
+}
+
+TEST(EvadingLeavesYouOpenToAFastFollowUp)
+{
+	const auto SecondHit = [](double SecondContact, EDir First)
+	{
+		FDefenseResolver R;
+		R.AddAttack(Overhead(1, 1.0));
+		R.AddAttack(Overhead(2, SecondContact));
+		R.Respond(First, 0.95, 0.95);
+		R.Respond(EDir::Up, SecondContact - 0.02, SecondContact - 0.02);
+		return R.Advance(5.0).back();
+	};
+	const auto Caught = SecondHit(1.25, EDir::Left);
+	EXPECT(Caught.Reason == EHitReason::Busy && Caught.Busy == EBusyReason::Evading);
+	EXPECT(SecondHit(1.25, EDir::Up).Result == EDefenseResult::PerfectDeflect); // deflecting keeps you ready
+	EXPECT(SecondHit(1.30, EDir::Left).Result == EDefenseResult::PerfectDeflect);
+}
+
+TEST(BusySwordCannotDefendUntilItIsFree)
+{
+	const auto Defend = [](double Contact, bool bGuard)
+	{
+		FDefenseResolver R;
+		R.AddAttack(Attack(1, Contact));
+		if (bGuard) { R.BeginGuard(0.1, 0.1); }
+		R.SetBusy(0.6, 1.0, EBusyReason::Attacking);
+		FAttemptFeedback F;
+		if (!bGuard) { F = R.Respond(EDir::Up, Contact - 0.05, Contact - 0.05); }
+		auto O = R.Advance(5.0);
+		EXPECT(O.size() == 1);
+		if (!O.empty() && O[0].Result == EDefenseResult::Hit && !bGuard) { EXPECT(F.Verdict == EVerdict::Busy && F.Busy == EBusyReason::Attacking); }
+		return O.empty() ? FDefenseOutcome{} : O[0];
+	};
+	EXPECT(Defend(0.95, false).Reason == EHitReason::Busy);
+	EXPECT(Near(Defend(0.95, false).Time, 0.95)); // no late window to wait for
+	EXPECT(Defend(0.95, true).Reason == EHitReason::Busy);
+	// Pressed while still busy, but the sword is back by contact.
+	EXPECT(Defend(1.02, false).Result == EDefenseResult::PerfectDeflect);
+	EXPECT(Defend(1.02, true).Result == EDefenseResult::Guarded);
+}
+
+TEST(KnowsWhenAnAnswerWillPlayOut)
+{
+	FOneOverhead S;
+	EXPECT(!S.R.GetAnswerTime());
+	EXPECT(!S.R.HasThreat(0.5) && S.R.HasThreat(0.7));
+	S.Press(0.95);
+	EXPECT(S.R.GetAnswerTime() && Near(*S.R.GetAnswerTime(), 1.0));
+	S.R.Advance(1.0);
+	EXPECT(!S.R.GetAnswerTime());
 }
 
 RUN_ALL_TESTS()

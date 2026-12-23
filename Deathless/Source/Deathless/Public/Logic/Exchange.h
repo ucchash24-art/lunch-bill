@@ -23,6 +23,7 @@ namespace Deathless
 		double AttackerPosture = 0.0;
 		bool bCanBreakDefender = true;
 		bool bOpensCounter = false;
+		bool bOpensPunish = false;
 	};
 
 	inline FExchangeEffect ComputeEffect(const FDefenseOutcome& Outcome, const FExchangeRules& Rules = {})
@@ -40,6 +41,11 @@ namespace Deathless
 			Effect.AttackerPosture = Posture * Rules.GoodToAttacker;
 			Effect.DefenderPosture = Posture * Rules.GoodToDefender;
 			Effect.bCanBreakDefender = false;
+			break;
+		case EDefenseResult::PerfectEvade:
+			Effect.bOpensPunish = true;
+			break;
+		case EDefenseResult::Evaded:
 			break;
 		case EDefenseResult::Guarded:
 			Effect.DefenderPosture = Posture * Rules.GuardToDefender;

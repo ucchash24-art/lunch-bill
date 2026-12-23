@@ -1,6 +1,6 @@
 #pragma once
 
-// Engine-free. Decides how each incoming attack ends: deflected, guarded or hit.
+// Engine-free. Decides how each incoming attack ends: deflected, evaded, guarded or hit.
 // Times are seconds on the combat clock. Each frame, pass inputs first and call Advance last.
 
 #include "Logic/DeflectTiming.h"
@@ -8,24 +8,33 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 namespace Deathless
 {
+	constexpr unsigned DirectionBit(ESwipeDirection Direction) { return 1u << static_cast<unsigned>(Direction); }
+
 	struct FIncomingAttack
 	{
 		int Id = 0;
 		double ContactTime = 0.0;
 		ESwipeDirection Answer = ESwipeDirection::Up; // the direction that deflects it
+		unsigned EvadeDirections = 0;                 // DirectionBit values that avoid it
 		bool bGuardable = true;
 		double Damage = 20.0;
 		double PostureDamage = 20.0;
 		FTimingWindows Windows;
+		double EvadeEarly = 0.220;      // no late side: once the blade lands, stepping away is too late
+		double PerfectEvadeEarly = 0.120;
 	};
 
-	enum class EDefenseResult { PerfectDeflect, GoodDeflect, Guarded, Hit };
-	enum class EHitReason { None, NoAnswer, TooEarly, WrongDirection, Unguardable };
-	enum class EAttemptVerdict { Accepted, WrongDirection, TooEarly, TooLate, LockedOut, NoAttack };
+	enum class EDefenseResult { PerfectDeflect, GoodDeflect, PerfectEvade, Evaded, Guarded, Hit };
+	enum class EHitReason { None, NoAnswer, TooEarly, TooLate, WrongDirection, Unguardable, Busy };
+
+	// Why the player could not defend.
+	enum class EBusyReason { None, Attacking, Evading, PostureBroken };
+	enum class EAttemptVerdict { Accepted, WrongDirection, TooEarly, TooLate, LockedOut, Busy, NoAttack };
 
 	// Told to the player at once, so a mistake is explained when it is made.
 	struct FAttemptFeedback
@@ -33,6 +42,7 @@ namespace Deathless
 		EAttemptVerdict Verdict = EAttemptVerdict::NoAttack;
 		int AttackId = -1;
 		double TimingError = 0.0;
+		EBusyReason Busy = EBusyReason::None;
 	};
 
 	struct FDefenseOutcome
@@ -41,13 +51,15 @@ namespace Deathless
 		EDefenseResult Result = EDefenseResult::Hit;
 		EHitReason Reason = EHitReason::None;
 		double Time = 0.0;        // when the blades meet or the hit lands
-		double TimingError = 0.0; // deflections only
+		double TimingError = 0.0; // deflects and evades only
+		EBusyReason Busy = EBusyReason::None;
 	};
 
 	struct FDefenseConfig
 	{
 		double InputLatency = 0.0;    // measured display and device delay, taken off every input
 		double LockoutSeconds = 0.25; // after pressing too early; restarts on every press during it
+		double EvadeRecovery = 0.28;  // after contact, while the feet land
 		double MissRelevance = 0.40;  // further than this from any contact is not a missed deflect
 	};
 
@@ -71,7 +83,7 @@ namespace Deathless
 		}
 
 		// Onset is when the player acted and decides the timing; Recognized is when we knew.
-		FAttemptFeedback Deflect(ESwipeDirection Direction, double Onset, double Recognized)
+		FAttemptFeedback Respond(ESwipeDirection Direction, double Onset, double Recognized)
 		{
 			Settle(Recognized);
 			if (Onset < LockedUntil)
@@ -84,6 +96,17 @@ namespace Deathless
 			const double Acted = Onset - Config.InputLatency;
 			const auto Target = std::find_if(Pending.begin(), Pending.end(), [](const FPending& P) { return P.State == EState::Open; });
 			const bool bHasTarget = Target != Pending.end();
+			if (bHasTarget && Target->Attack.ContactTime - Acted <= Config.MissRelevance)
+			{
+				if (const EBusyReason Reason = BusyAt(Target->Attack.ContactTime); Reason != EBusyReason::None)
+				{
+					return {EAttemptVerdict::Busy, Target->Attack.Id, Acted - Target->Attack.ContactTime, Reason};
+				}
+				if (Target->Attack.EvadeDirections & DirectionBit(Direction))
+				{
+					return Evade(*Target, Acted, Onset, Recognized);
+				}
+			}
 			const FTimingJudgement Judgement =
 				bHasTarget ? JudgeTiming(Target->Attack.ContactTime, Acted, Target->Attack.Windows) : FTimingJudgement{};
 			const bool bInWindow = Judgement.Grade == ETimingGrade::Perfect || Judgement.Grade == ETimingGrade::Good;
@@ -94,7 +117,10 @@ namespace Deathless
 				if (Direction == Target->Attack.Answer)
 				{
 					Target->State = EState::Answered;
-					Target->Judgement = Judgement;
+					// Perfect rewards reading the attack, so it only counts on the first attempt.
+					Target->Answer = Judgement.Grade == ETimingGrade::Perfect && !Target->bTriedTooEarly
+						? EDefenseResult::PerfectDeflect : EDefenseResult::GoodDeflect;
+					Target->TimingError = Judgement.Error;
 					Target->AnsweredAt = Recognized;
 					return {EAttemptVerdict::Accepted, Id, Judgement.Error};
 				}
@@ -145,6 +171,36 @@ namespace Deathless
 			bGuarding = false;
 		}
 
+		// Until this time the sword is not free: attacks landing sooner cannot be answered.
+		void SetBusy(double Time, double Until, EBusyReason Reason)
+		{
+			Settle(Time);
+			ActionBusyUntil = Until;
+			ActionBusyReason = Reason;
+		}
+
+		// When an accepted answer will play out, if one is waiting for its contact.
+		std::optional<double> GetAnswerTime() const
+		{
+			std::optional<double> Earliest;
+			for (const FPending& P : Pending)
+			{
+				if (P.State == EState::Answered)
+				{
+					const double Time = std::max(P.Attack.ContactTime, P.AnsweredAt);
+					Earliest = Earliest ? std::min(*Earliest, Time) : Time;
+				}
+			}
+			return Earliest;
+		}
+
+		// Is an unanswered attack close enough that a flick means defence?
+		bool HasThreat(double Now) const
+		{
+			return std::any_of(Pending.begin(), Pending.end(), [&](const FPending& P)
+				{ return P.State == EState::Open && P.Attack.ContactTime - Now <= Config.MissRelevance; });
+		}
+
 		// True between contact and the end of the late window while the result is still open.
 		// Presentation covers this gap; it must not show damage yet.
 		bool IsHitPending(double Now) const
@@ -171,12 +227,47 @@ namespace Deathless
 		{
 			FIncomingAttack Attack;
 			EState State = EState::Open;
-			FTimingJudgement Judgement{};
+			EDefenseResult Answer = EDefenseResult::Hit;    // when Answered
+			EHitReason Mistake = EHitReason::WrongDirection; // when Doomed
+			double TimingError = 0.0;
 			double AnsweredAt = 0.0;
 			bool bTriedTooEarly = false;
 			bool bExposed = false;     // contact passed and nothing stopped it
 			bool bGuardFailed = false; // a guard was up but cannot stop this attack
 		};
+
+		EBusyReason BusyAt(double Time) const
+		{
+			if (Time < ActionBusyUntil)
+			{
+				return ActionBusyReason;
+			}
+			return Time < EvadeBusyUntil ? EBusyReason::Evading : EBusyReason::None;
+		}
+
+		FAttemptFeedback Evade(FPending& P, double Acted, double Onset, double Recognized)
+		{
+			const int Id = P.Attack.Id;
+			const double Error = Acted - P.Attack.ContactTime;
+			if (Error < -P.Attack.EvadeEarly - TimeTolerance)
+			{
+				LockedUntil = Onset + Config.LockoutSeconds;
+				P.bTriedTooEarly = true;
+				return {EAttemptVerdict::TooEarly, Id, Error};
+			}
+			P.AnsweredAt = Recognized;
+			P.TimingError = Error;
+			if (Error > TimeTolerance || P.bTriedTooEarly)
+			{
+				P.State = EState::Doomed;
+				P.Mistake = P.bTriedTooEarly ? EHitReason::TooEarly : EHitReason::TooLate;
+				return {P.bTriedTooEarly ? EAttemptVerdict::TooEarly : EAttemptVerdict::TooLate, Id, Error};
+			}
+			P.State = EState::Answered;
+			P.Answer = Error >= -P.Attack.PerfectEvadeEarly - TimeTolerance ? EDefenseResult::PerfectEvade : EDefenseResult::Evaded;
+			EvadeBusyUntil = P.Attack.ContactTime + Config.EvadeRecovery;
+			return {EAttemptVerdict::Accepted, Id, Error};
+		}
 
 		// Decides every attack whose result is certain by Time. Runs before each input so that
 		// the result depends on when things happened, not on when the game updated.
@@ -199,20 +290,20 @@ namespace Deathless
 			switch (P.State)
 			{
 			case EState::Answered:
-			{
-				// Perfect rewards reading the attack, so it only counts on the first attempt.
-				const bool bPerfect = P.Judgement.Grade == ETimingGrade::Perfect && !P.bTriedTooEarly;
-				Decided.push_back({P.Attack, bPerfect ? EDefenseResult::PerfectDeflect : EDefenseResult::GoodDeflect,
-					EHitReason::None, std::max(Contact, P.AnsweredAt), P.Judgement.Error});
+				Decided.push_back({P.Attack, P.Answer, EHitReason::None, std::max(Contact, P.AnsweredAt), P.TimingError});
 				return true;
-			}
 			case EState::Doomed:
-				Land(P, EHitReason::WrongDirection, std::max(Contact, P.AnsweredAt));
+				Land(P, P.Mistake, std::max(Contact, P.AnsweredAt));
 				return true;
 			case EState::Open:
 				break;
 			}
 
+			if (const EBusyReason Reason = BusyAt(Contact); Reason != EBusyReason::None && !P.bExposed)
+			{
+				Land(P, EHitReason::Busy, Contact, Reason); // nothing the player presses now could help
+				return true;
+			}
 			if (bGuarding && P.Attack.bGuardable && !P.bExposed)
 			{
 				Decided.push_back({P.Attack, EDefenseResult::Guarded, EHitReason::None, Contact, 0.0});
@@ -231,9 +322,9 @@ namespace Deathless
 			return true;
 		}
 
-		void Land(const FPending& P, EHitReason Reason, double Time)
+		void Land(const FPending& P, EHitReason Reason, double Time, EBusyReason Busy = EBusyReason::None)
 		{
-			Decided.push_back({P.Attack, EDefenseResult::Hit, Reason, Time, 0.0});
+			Decided.push_back({P.Attack, EDefenseResult::Hit, Reason, Time, 0.0, Busy});
 			bWasHit = true;
 			LastHitId = P.Attack.Id;
 			LastHitContact = P.Attack.ContactTime;
@@ -243,6 +334,9 @@ namespace Deathless
 		std::vector<FPending> Pending; // ordered by contact time
 		std::vector<FDefenseOutcome> Decided;
 		double LockedUntil = -1.0e30;
+		double ActionBusyUntil = -1.0e30;
+		double EvadeBusyUntil = -1.0e30;
+		EBusyReason ActionBusyReason = EBusyReason::None;
 		double LastHitContact = 0.0;
 		int LastHitId = -1;
 		bool bWasHit = false;

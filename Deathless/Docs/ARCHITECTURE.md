@@ -38,9 +38,11 @@ Rules that keep it that way:
 | `Public/Logic/GestureRecognizer.h` | Pointer and stick motion to tap, hold and swipe |
 | `Public/Logic/TouchGestures.h` | Several fingers to the same gestures, with one shared guard |
 | `Public/Logic/DeflectTiming.h` | Grades an input as perfect, good, early or late |
-| `Public/Logic/DefenseResolver.h` | Ends each incoming attack as deflected, guarded or hit, with the reason |
+| `Public/Logic/DefenseResolver.h` | Ends each incoming attack as deflected, evaded, guarded or hit, with the reason |
 | `Public/Logic/Posture.h` | Posture build-up, recovery and break |
 | `Public/Logic/Exchange.h` | What each result costs both fighters |
+| `Public/Logic/Strike.h` | How long each strike takes and what it does to the enemy |
+| `Public/Logic/PlayerCombat.h` | The player's combat state. Unreal feeds it inputs and gets back an ordered list of events |
 | `Input/DeathlessInputComponent` | All devices to one `FDeathlessIntentEvent` stream |
 | `Game/DeathlessPlayerController` | Owns the input component; prints intents on screen during M0 |
 | `Game/DeathlessGameMode` | Default classes |
@@ -75,7 +77,40 @@ Input Actions are created in code for now, so the project starts without any bin
 - **Every mistake is named**: early, late (with milliseconds), wrong direction, unguardable, or no answer.
 - **Posture** starts recovering after 1 s, slower when wounded, faster when guarding. A deflect can never break your own posture.
 
-Starting balance from simulated fights, one plain attack every 1.2 s:
+### One flick, three meanings
+
+Each enemy attack names the direction that deflects it and the directions that evade it. Proposed families for M1:
+
+| Attack | Deflect | Evade | Wrong |
+|---|---|---|---|
+| Overhead | Up | Left or right: side-step | Down |
+| Slash from the right | Right | Down: duck | Left, up |
+| Slash from the left | Left | Down: duck | Right, up |
+| Low sweep | Down | Up: jump | Left, right |
+| Thrust, cannot be guarded | Up | Left or right: side-step | Down |
+
+With no attack within 400 ms, a flick is an attack in that direction.
+
+### Deflect or evade
+
+| | Deflect | Evade |
+|---|---|---|
+| Timing | 160 ms early to 75 ms late | 220 ms early, never late |
+| Afterwards | Ready at once | Cannot defend for 280 ms, so a fast second hit lands |
+| Perfect opens | **Counter**, for 600 ms: fast, heavy posture damage, gets through a guard, interrupts a wind-up | **Punish**, for 500 ms: heavy health damage |
+| Good at | Fast combinations, breaking posture | Attacks that cannot be guarded, wearing down health |
+
+## Attack rules (built)
+
+- **A tap picks the best strike available**: deathblow, then counter or punish, then a plain attack. An opening is used once.
+- **Commitment is real.** An attack can become a defence in its first 80 ms. After that you cannot defend until it finishes at 380 ms, but pressing early counts if the sword is back by contact.
+- **Early taps are remembered** for 250 ms, one at a time. A tap during a deflect waits for the blades to meet, then becomes the counter.
+- **Being hit** stops your attack and blocks new ones for 350 ms. It never blocks defending the next blow.
+- **Hitting a guarding enemy** does no health damage and little posture damage. Attacking blindly loses.
+
+## Simulated balance
+
+One plain attack every 1.2 s, against 100 posture:
 
 | Player only does | Enemy posture breaks on attack | Player posture breaks on attack | Health lost in 40 attacks |
 |---|---|---|---|
@@ -84,7 +119,19 @@ Starting balance from simulated fights, one plain attack every 1.2 s:
 | Guard | never | 6 | 0 |
 | Nothing | never | 13 | 800 |
 
-These are starting numbers to argue with, not a verdict on how it feels.
+Whole duels of 90 s against a scripted enemy with mixed attacks and two-hit combinations, using the Ronin's starting values of 300 health and 300 posture:
+
+| Player | Enemy posture breaks | Enemy health gone |
+|---|---|---|
+| Deflects and counters | 7.9 s | 48.8 s |
+| Only deflects | 15.2 s | never |
+| Evades and punishes | never | 18.6 s |
+| Holds guard | never | never; player dies |
+| Any steady mashing rhythm, 50 ms to 1.2 s | never | never; player dies |
+
+With only 100 posture, some mashing rhythms broke the enemy before the player died. **Bosses need a posture pool of about 300 or more.**
+
+The skilled rows assume a player who never misses, so real fights will be far longer. These are starting numbers to argue with, not a verdict on how it feels.
 
 ## Planned systems
 

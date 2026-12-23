@@ -70,6 +70,7 @@ namespace Deathless
 
 		double GetValue() const { return Value; }
 		bool IsBroken() const { return bBroken; }
+		double GetBreakEnd() const { return BreakEnd; }
 
 	private:
 		FPostureConfig Config;
