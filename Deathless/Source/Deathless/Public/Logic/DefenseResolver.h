@@ -4,7 +4,7 @@
 // Times are seconds on the combat clock. Each frame, pass inputs first and call Advance last.
 
 #include "Logic/DeflectTiming.h"
-#include "Logic/GestureRecognizer.h"
+#include "Logic/StrokeInput.h"
 
 #include <algorithm>
 #include <cmath>
@@ -21,6 +21,8 @@ namespace Deathless
 		double ContactTime = 0.0;
 		ESwipeDirection Answer = ESwipeDirection::Up; // the direction that deflects it
 		unsigned EvadeDirections = 0;                 // DirectionBit values that avoid it
+		unsigned AlsoDeflects = 0;                    // diagonal attacks accept a second direction
+		EStrokeShape Sigil = EStrokeShape::None;      // if set, only drawing this shape stops it
 		bool bGuardable = true;
 		double Damage = 20.0;
 		double PostureDamage = 20.0;
@@ -34,7 +36,7 @@ namespace Deathless
 
 	// Why the player could not defend.
 	enum class EBusyReason { None, Attacking, Evading, PostureBroken };
-	enum class EAttemptVerdict { Accepted, WrongDirection, TooEarly, TooLate, LockedOut, Busy, NoAttack };
+	enum class EAttemptVerdict { Accepted, WrongDirection, TooEarly, TooLate, LockedOut, Busy, NoAttack, WrongShape };
 
 	// Told to the player at once, so a mistake is explained when it is made.
 	struct FAttemptFeedback
@@ -60,6 +62,7 @@ namespace Deathless
 		double InputLatency = 0.0;    // measured display and device delay, taken off every input
 		double LockoutSeconds = 0.25; // after pressing too early; restarts on every press during it
 		double EvadeRecovery = 0.28;  // after contact, while the feet land
+		double SigilLead = 1.80;      // how early a seal can be answered
 		double MissRelevance = 0.40;  // further than this from any contact is not a missed deflect
 	};
 
@@ -82,6 +85,53 @@ namespace Deathless
 			return std::erase_if(Pending, [Id](const FPending& P) { return P.Attack.Id == Id; }) > 0;
 		}
 
+		// Would this direction deflect or evade the next open attack?
+		bool Accepts(ESwipeDirection Direction) const
+		{
+			const FPending* P = NextOpen();
+			return P && P->Attack.Sigil == EStrokeShape::None
+				&& (Direction == P->Attack.Answer || ((P->Attack.AlsoDeflects | P->Attack.EvadeDirections) & DirectionBit(Direction)));
+		}
+
+		// Is he painting a seal that must be answered with a shape?
+		bool HasSigil(double Now) const
+		{
+			const FPending* P = NextOpen();
+			return P && P->Attack.Sigil != EStrokeShape::None && P->Attack.ContactTime - Now <= Config.SigilLead;
+		}
+
+		// Drawing takes time, so a seal can be broken at any moment before it lands. A wrong
+		// shape costs only the time spent drawing it.
+		FAttemptFeedback RespondShape(EStrokeShape Shape, double Recognized)
+		{
+			Settle(Recognized);
+			if (!HasSigil(Recognized))
+			{
+				return {};
+			}
+			FPending& P = *std::find_if(Pending.begin(), Pending.end(), [](const FPending& Q) { return Q.State == EState::Open; });
+			if (const EBusyReason Reason = BusyAt(P.Attack.ContactTime); Reason != EBusyReason::None)
+			{
+				return {EAttemptVerdict::Busy, P.Attack.Id, 0.0, Reason};
+			}
+			if (Shape != P.Attack.Sigil)
+			{
+				return {EAttemptVerdict::WrongShape, P.Attack.Id};
+			}
+			P.State = EState::Answered;
+			P.Answer = EDefenseResult::PerfectDeflect;
+			P.AnsweredAt = Recognized;
+			return {EAttemptVerdict::Accepted, P.Attack.Id};
+		}
+
+		// During a whirl every blade is turned aside; during a leap low attacks pass beneath.
+		void SetCover(double From, double Until, bool bWhirl)
+		{
+			CoverFrom = From;
+			CoverUntil = Until;
+			bCoverWhirl = bWhirl;
+		}
+
 		// Onset is when the player acted and decides the timing; Recognized is when we knew.
 		FAttemptFeedback Respond(ESwipeDirection Direction, double Onset, double Recognized)
 		{
@@ -96,6 +146,10 @@ namespace Deathless
 			const double Acted = Onset - Config.InputLatency;
 			const auto Target = std::find_if(Pending.begin(), Pending.end(), [](const FPending& P) { return P.State == EState::Open; });
 			const bool bHasTarget = Target != Pending.end();
+			if (bHasTarget && Target->Attack.Sigil != EStrokeShape::None && Target->Attack.ContactTime - Acted <= Config.SigilLead)
+			{
+				return {EAttemptVerdict::WrongShape, Target->Attack.Id};
+			}
 			if (bHasTarget && Target->Attack.ContactTime - Acted <= Config.MissRelevance)
 			{
 				if (const EBusyReason Reason = BusyAt(Target->Attack.ContactTime); Reason != EBusyReason::None)
@@ -114,7 +168,7 @@ namespace Deathless
 			if (bHasTarget && bInWindow)
 			{
 				const int Id = Target->Attack.Id;
-				if (Direction == Target->Attack.Answer)
+				if (Direction == Target->Attack.Answer || (Target->Attack.AlsoDeflects & DirectionBit(Direction)))
 				{
 					Target->State = EState::Answered;
 					// Perfect rewards reading the attack, so it only counts on the first attempt.
@@ -216,10 +270,11 @@ namespace Deathless
 		}
 
 		// Is an unanswered attack close enough that a flick means defence?
-		bool HasThreat(double Now) const
+		bool HasThreat(double Now) const { return HasThreatWithin(Now, Config.MissRelevance); }
+		bool HasThreatWithin(double Now, double Lead) const
 		{
-			return std::any_of(Pending.begin(), Pending.end(), [&](const FPending& P)
-				{ return P.State == EState::Open && P.Attack.ContactTime - Now <= Config.MissRelevance; });
+			return std::any_of(Pending.begin(), Pending.end(), [Now, Lead](const FPending& P)
+				{ return P.State == EState::Open && P.Attack.ContactTime - Now <= Lead; });
 		}
 
 		// True between contact and the end of the late window while the result is still open.
@@ -256,6 +311,12 @@ namespace Deathless
 			bool bExposed = false;     // contact passed and nothing stopped it
 			bool bGuardFailed = false; // a guard was up but cannot stop this attack
 		};
+
+		const FPending* NextOpen() const
+		{
+			const auto It = std::find_if(Pending.begin(), Pending.end(), [](const FPending& P) { return P.State == EState::Open; });
+			return It == Pending.end() ? nullptr : &*It;
+		}
 
 		double GetDeadline(const FPending& P) const
 		{
@@ -327,6 +388,15 @@ namespace Deathless
 
 			if (const EBusyReason Reason = BusyAt(Contact); Reason != EBusyReason::None && !P.bExposed)
 			{
+				if (Reason == EBusyReason::Attacking && Contact >= CoverFrom && Contact <= CoverUntil + TimeTolerance)
+				{
+					const bool bPassesBelow = P.Attack.EvadeDirections & DirectionBit(ESwipeDirection::Up);
+					if (bCoverWhirl ? P.Attack.Sigil == EStrokeShape::None : bPassesBelow)
+					{
+						Decided.push_back({P.Attack, bCoverWhirl ? EDefenseResult::GoodDeflect : EDefenseResult::Evaded, EHitReason::None, Contact, 0.0});
+						return true;
+					}
+				}
 				Land(P, EHitReason::Busy, Contact, Reason); // nothing the player presses now could help
 				return true;
 			}
@@ -363,6 +433,9 @@ namespace Deathless
 		double ActionBusyUntil = -1.0e30;
 		double EvadeBusyUntil = -1.0e30;
 		EBusyReason ActionBusyReason = EBusyReason::None;
+		double CoverFrom = 0.0;
+		double CoverUntil = -1.0e30;
+		bool bCoverWhirl = false;
 		double LastHitContact = 0.0;
 		int LastHitId = -1;
 		bool bWasHit = false;

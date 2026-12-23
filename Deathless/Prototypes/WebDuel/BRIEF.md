@@ -1,14 +1,27 @@
 # Web duel: is the deflection fun on a phone?
 
 ```text
-QUESTION:   Is reading an attack and flicking the right way at the right moment fun on a Pixel 8?
-CORE VERB:  Flick to deflect, then tap to counter.
+QUESTION:   Is reading an attack and drawing the right answer at the right moment fun on a Pixel 8?
+CORE VERB:  Draw a line to deflect, then draw a shape to counter.
 THROWAWAY:  The page, drawing and sound, yes. The rules are the real ones, compiled from
             Source/Deathless/Public/Logic. This is not the Android game, and does not replace it.
 KEEP IF:    You deflect on purpose within 30 s, and start another fight without being asked.
 RETUNE IF:  It feels good but unfair: too early or too late, unreadable, too fast or slow.
 KILL IF:    A clean deflect still feels flat after retuning.
-RESULT:     Provisional. Waiting for a playtest on the Pixel 8.
+RESULT:     Round 1, December 2026: retune. The player found the controls hard to understand,
+            single swipes unreliable, and wanted more varied attacks and animation, characters
+            with personality and a better setting. Slow swipes had been read as a guard.
+            Round 2: controls, attacks, art and practice rebuilt. Waiting for a playtest.
 ```
+
+| File | Holds |
+|---|---|
+| `bridge.cpp` | Connects the page to the real rules |
+| `game.js` | Fight flow, input, camera, effects, practice |
+| `fighters.js`, `poses.js` | Suzu and Kagero, and every key pose |
+| `world.js` | Shrine, sky, weather |
+| `sound.js` | All sound, synthesised |
+
+`playtest.cjs win`, `lose` or `keys` plays a whole fight with real touch or key events.
 
 Build with `./build.sh` (needs Emscripten), then serve `out/` on a local web server.

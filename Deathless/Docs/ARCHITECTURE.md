@@ -37,12 +37,13 @@ Rules that keep it that way:
 |---|---|
 | `Public/Logic/GestureRecognizer.h` | Pointer and stick motion to tap, hold and swipe |
 | `Public/Logic/TouchGestures.h` | Several fingers to the same gestures, with one shared guard |
+| `Public/Logic/StrokeInput.h` | A drawn stroke to a tap, hold, cut or shape. **Replaces the two above**; Unreal's input component has not moved to it yet |
 | `Public/Logic/DeflectTiming.h` | Grades an input as perfect, good, early or late |
 | `Public/Logic/DefenseResolver.h` | Ends each incoming attack as deflected, evaded, guarded or hit, with the reason |
 | `Public/Logic/Posture.h` | Posture build-up, recovery and break |
 | `Public/Logic/Exchange.h` | What each result costs both fighters |
 | `Public/Logic/Strike.h` | How long each strike takes and what it does to the enemy |
-| `Public/Logic/EnemyDirector.h` | The five attacks, the Ronin's 15 patterns, and how he picks the next one |
+| `Public/Logic/EnemyDirector.h` | The eleven attacks, the Ronin's 27 patterns, and how he picks the next one |
 | `Public/Logic/Duel.h` | A whole fight: three phases, enemy posture, openings, interrupts and deathblows |
 | `Prototypes/WebDuel` | Throwaway browser version of the fight, running these same rules, for feel tests on a phone |
 | `Public/Logic/PlayerCombat.h` | The player's combat state. Unreal feeds it inputs and gets back an ordered list of events |
@@ -69,6 +70,24 @@ Landscape, two thumbs, no virtual joystick. It mirrors for left-handed players.
 | Rest of the screen | Hold | Guard, after 180 ms |
 | Anywhere | Flick | Up, down, left, right |
 
+The first Pixel 8 playtest found this hard to understand and slow lines were ignored, so the browser duel now uses drawing instead. The table stays until Unreal's input component follows.
+
+### Drawing (built, in the browser duel)
+
+| Draw | With a blade coming | Otherwise |
+|---|---|---|
+| Line | Deflects or evades, by direction | Cut |
+| V | Heavy, slow, cracks his stance | Split |
+| Peak | Low attacks pass beneath | Leap |
+| Zigzag | Three quick cuts | Flurry |
+| Circle | Turns aside everything that lands during it, then rests 2.5 s | Whirl |
+| Tap or hold | | Quick cut, or guard |
+
+- A line fires the moment it is long enough while a blade is close. Every other stroke is read when the finger lifts.
+- Lines count at any speed. Only a finger that is truly still becomes a guard.
+- After a perfect deflect the same shapes are counters. On a broken enemy each is a finisher.
+- **Seals.** He paints a shape in the air. Only drawing the same shape stops it; a wrong one can be corrected in time.
+
 Input Actions are created in code for now, so the project starts without any binary asset. M1 replaces them with `IA_`/`IMC_` assets, which the rebinding menu needs.
 
 ## Defence rules (built)
@@ -91,6 +110,11 @@ Each enemy attack names the direction that deflects it and the directions that e
 | Slash from the left | Left | Down: duck | Right, up |
 | Low sweep | Down | Up: jump | Left, right |
 | Thrust, cannot be guarded | Up | Left or right: side-step | Down |
+| Falling diagonal | Its side, or up | The other side | Down |
+| Rising diagonal, from the right | Right, or down | Left | Up |
+| Leaping smash, cannot be guarded | Up | Left or right | Down |
+| Draw cut from stillness | Right | Down: duck | Left, up |
+| Seal, cannot be guarded | The same shape | None | Any other shape |
 
 With no attack within 400 ms, a flick is an attack in that direction.
 

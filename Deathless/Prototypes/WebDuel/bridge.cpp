@@ -1,6 +1,6 @@
 // Runs the game's own rules in a browser. No rule lives here: it only passes numbers across.
 #include "Logic/Duel.h"
-#include "Logic/TouchGestures.h"
+#include "Logic/StrokeInput.h"
 
 #include <emscripten.h>
 
@@ -11,32 +11,33 @@ using namespace Deathless;
 
 namespace
 {
-	constexpr int Fields = 24;
+	constexpr int Fields = 28;
 	constexpr int MaxEvents = 128;
 	double Buffer[Fields * MaxEvents];
 	std::unique_ptr<FDuel> Duel;
-	FTouchGestures Touches;
+	FStrokeInput Strokes;
 	double LastTime = 0.0;
-	std::vector<std::array<double, 5>> Attempts; // direction, verdict, attack, error, busy
+	constexpr double QuickCutLead = 0.34; // a line this close to a blow defends at once
+	std::vector<std::array<double, 7>> Attempts; // direction, verdict, attack, error, busy, shape, from a cut
 
-	void Flick(ESwipeDirection Direction, double Onset, double Now)
+	void Note(ESwipeDirection Direction, const FAttemptFeedback& F, EStrokeShape Shape, bool bCut)
 	{
-		const FAttemptFeedback F = Duel->Flick(Direction, Onset, Now);
-		Attempts.push_back({double(Direction), double(F.Verdict), double(F.AttackId), F.TimingError, double(F.Busy)});
+		Attempts.push_back({double(Direction), double(F.Verdict), double(F.AttackId), F.TimingError, double(F.Busy), double(Shape), double(bCut)});
 	}
 
-	void Send(const FTouchGestures::FEvents& Gestures)
+	void Send(const FStrokeInput::FEvents& Events)
 	{
-		for (const FGestureEvent& G : Gestures)
+		for (const FStrokeEvent& E : Events)
 		{
 			// Never behind what has already been played out; the onset still says when the hand moved.
-			const double Now = std::max(G.RecognizedTime, LastTime);
-			switch (G.Kind)
+			const double Now = std::max(E.RecognizedTime, LastTime);
+			switch (E.Kind)
 			{
-			case EGestureKind::Tap: Duel->Tap(Now); break;
-			case EGestureKind::HoldBegin: Duel->BeginGuard(G.OnsetTime, Now); break;
-			case EGestureKind::HoldEnd: Duel->EndGuard(Now); break;
-			case EGestureKind::Swipe: Flick(G.Direction, G.OnsetTime, Now); break;
+			case EStrokeEventKind::Tap: Duel->Tap(Now); break;
+			case EStrokeEventKind::HoldBegin: Duel->BeginGuard(E.OnsetTime, Now); break;
+			case EStrokeEventKind::HoldEnd: Duel->EndGuard(Now); break;
+			case EStrokeEventKind::Cut: Note(E.Direction, Duel->Flick(E.Direction, E.OnsetTime, Now, E.Alternate), E.Shape, true); break;
+			case EStrokeEventKind::Stroke: Note(E.Direction, Duel->Draw(E.Shape, E.Direction, E.Alternate, E.OnsetTime, Now), E.Shape, false); break;
 			}
 		}
 	}
@@ -44,21 +45,23 @@ namespace
 
 extern "C"
 {
-	EMSCRIPTEN_KEEPALIVE void start(int Seed, double WindowScale, double Latency)
+	EMSCRIPTEN_KEEPALIVE void start(int Seed, double WindowScale, double Latency, int bPractice)
 	{
 		FDuelConfig Config;
 		Config.WindowScale = WindowScale;
+		Config.bPractice = bPractice != 0;
 		Config.Player.Defense.InputLatency = Latency;
 		Duel = std::make_unique<FDuel>(unsigned(Seed), Config);
-		Touches = FTouchGestures();
+		Strokes = FStrokeInput();
 		Attempts.clear();
 		LastTime = 0.0;
 	}
-	EMSCRIPTEN_KEEPALIVE void press(int Finger, double T, double X, double Y, int bGuard) { Send(Touches.Press(Finger, T, X, Y, bGuard != 0)); }
-	EMSCRIPTEN_KEEPALIVE void move(int Finger, double T, double X, double Y) { Send(Touches.Move(Finger, T, X, Y)); }
-	EMSCRIPTEN_KEEPALIVE void release(int Finger, double T) { Send(Touches.Release(Finger, T)); }
-	EMSCRIPTEN_KEEPALIVE void cancelAll(double T) { Send(Touches.CancelAll(T)); }
-	EMSCRIPTEN_KEEPALIVE void keyFlick(int Direction, double T) { Flick(ESwipeDirection(Direction), T, std::max(T, LastTime)); }
+	EMSCRIPTEN_KEEPALIVE void press(int Finger, double T, double X, double Y) { Send(Strokes.Press(Finger, T, X, Y)); }
+	EMSCRIPTEN_KEEPALIVE void move(int Finger, double T, double X, double Y) { Send(Strokes.Move(Finger, T, X, Y, Duel->GetPlayer().WantsQuickCut(std::max(T, LastTime), QuickCutLead))); }
+	EMSCRIPTEN_KEEPALIVE void release(int Finger, double T) { Send(Strokes.Release(Finger, T)); }
+	EMSCRIPTEN_KEEPALIVE void cancelAll(double T) { Send(Strokes.CancelAll(T)); }
+	EMSCRIPTEN_KEEPALIVE void keyFlick(int Direction, double T) { Note(ESwipeDirection(Direction), Duel->Flick(ESwipeDirection(Direction), T, std::max(T, LastTime)), EStrokeShape::Line, true); }
+	EMSCRIPTEN_KEEPALIVE void keyShape(int Shape, double T) { Note(ESwipeDirection::None, Duel->Draw(EStrokeShape(Shape), {}, {}, T, std::max(T, LastTime)), EStrokeShape(Shape), false); }
 	EMSCRIPTEN_KEEPALIVE void keyTap(double T) { Duel->Tap(std::max(T, LastTime)); }
 	EMSCRIPTEN_KEEPALIVE void keyGuard(int bDown, double T)
 	{
@@ -69,7 +72,7 @@ extern "C"
 	// Plays the fight up to Now and writes what happened. Returns the number of events.
 	EMSCRIPTEN_KEEPALIVE int advance(double Now)
 	{
-		Send(Touches.Tick(Now));
+		Send(Strokes.Tick(Now));
 		int Count = 0;
 		for (const auto& A : Attempts)
 		{
@@ -89,7 +92,8 @@ extern "C"
 				double(E.Player.Strike.Kind), double(E.Player.Strike.Direction), double(E.Player.Strike.Chain),
 				E.Player.Strike.StartTime, E.Player.Strike.ContactTime,
 				double(E.Hit.Id), double(E.Hit.Family), double(E.Hit.bFeint), double(E.Hit.FeintAs), E.Hit.StartTime, E.Hit.ContactTime,
-				double(E.Hit.Index), double(E.Hit.Count), E.Strike.Damage, double(E.Stance), double(E.Phase)};
+				double(E.Hit.Index), double(E.Hit.Count), E.Strike.Damage, double(E.Stance), double(E.Phase),
+				double(E.Hit.Sigil), double(E.Player.Strike.Shape), double(E.Player.Strike.Hit), 0.0};
 			std::copy(Row, Row + Fields, Buffer + Fields * Count++);
 		}
 		LastTime = std::max(LastTime, Now);

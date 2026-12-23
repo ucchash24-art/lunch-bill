@@ -18,7 +18,9 @@ TEST(EveryAttackCanBeReadInTime)
 		for (const FPatternHit& H : P.Hits)
 		{
 			if (H.bFeint) { EXPECT(H.Lead >= FeintReveal + 0.35 && H.FeintAs != H.Family); }
-			if (H.Family == EAttackFamily::Thrust) { EXPECT(H.Lead >= 0.70); } // guard cannot save you
+			if (!MakeAttack(H.Family, 0, 0).bGuardable) { EXPECT(H.Lead >= 0.70); } // guard cannot save you
+			EXPECT((H.Family == EAttackFamily::Seal) == (H.Sigil != EStrokeShape::None));
+			if (H.Family == EAttackFamily::Seal) { EXPECT(H.Lead >= 1.80); } // time to see it and draw it
 		}
 	}
 }
@@ -39,21 +41,21 @@ TEST(DirectorVariesAndRespectsThePhase)
 		for (const FPattern& P : RoninPatterns())
 		{
 			const auto Count = std::count(Ids.begin(), Ids.end(), P.Id);
-			if (P.FromPhase <= Phase) { EXPECT(Count > 30 && Count <= 3000 * 0.28); }
+			if (P.FromPhase <= Phase) { EXPECT(Count > 25 && Count <= 3000 * 0.28); }
 		}
 	}
 }
 
-struct FBotInput { double Time; EDir Flick; }; // None is a tap
+struct FBotInput { double Time; EDir Flick; EStrokeShape Shape = EStrokeShape::Line; }; // None is a tap
 struct FBotResult { bool bWon = false; bool bLost = false; double End = 0; double Health = 0; std::vector<double> Trace; int Interrupts = 0; bool bPlanKept = true; std::set<int> Phases; };
 
 // A bot that sees attacks only when they are planned and answers with Offset seconds of error.
-static FBotResult Play(unsigned Seed, int Fps, bool bAnswer, bool bCounter, double Offset, double MashInterval = 0)
+static FBotResult Play(unsigned Seed, int Fps, bool bAnswer, bool bCounter, double Offset, double MashInterval = 0, EStrokeShape Mash = EStrokeShape::Line)
 {
 	FDuel Duel(Seed);
 	std::vector<FBotInput> Inputs;
 	std::vector<FPlannedHit> Plans;
-	if (MashInterval > 0) { for (double T = 0.5; T < 200; T += MashInterval) { Inputs.push_back({T, EDir(1 + int(Seed) % 4)}); } }
+	if (MashInterval > 0) { for (double T = 0.5; T < 200; T += MashInterval) { Inputs.push_back({T, EDir(1 + int(Seed) % 4), Mash}); } }
 	FBotResult R;
 	for (int F = 1; F <= 200 * Fps && !Duel.IsOver(); ++F)
 	{
@@ -63,7 +65,8 @@ static FBotResult Play(unsigned Seed, int Fps, bool bAnswer, bool bCounter, doub
 		{
 			const auto In = Inputs[0];
 			Inputs.erase(Inputs.begin());
-			if (In.Flick == EDir::None) { Duel.Tap(In.Time); } else { Duel.Flick(In.Flick, In.Time, In.Time); }
+			if (In.Shape != EStrokeShape::Line) { Duel.Draw(In.Shape, EDir::None, EDir::None, In.Time - 0.3, In.Time); }
+			else if (In.Flick == EDir::None) { Duel.Tap(In.Time); } else { Duel.Flick(In.Flick, In.Time, In.Time); }
 		}
 		for (const FDuelEvent& E : Duel.Advance(Now))
 		{
@@ -72,7 +75,8 @@ static FBotResult Play(unsigned Seed, int Fps, bool bAnswer, bool bCounter, doub
 			if (E.Type == EDuelEvent::AttackPlanned)
 			{
 				Plans.push_back(E.Hit);
-				if (bAnswer) { Inputs.push_back({E.Hit.ContactTime + Offset, MakeAttack(E.Hit.Family, 0, 0).Answer}); }
+				if (bAnswer && E.Hit.Sigil != EStrokeShape::None) { Inputs.push_back({E.Hit.ContactTime - 0.5, EDir::None, E.Hit.Sigil}); }
+				else if (bAnswer) { Inputs.push_back({E.Hit.ContactTime + Offset, MakeAttack(E.Hit.Family, 0, 0).Answer}); }
 				if (bCounter && E.Hit.Index == E.Hit.Count - 1) { Inputs.push_back({E.Hit.ContactTime + 0.10, EDir::None}); }
 			}
 			if (E.Type == EDuelEvent::EnemyBroken) { Inputs.clear(); } // his attacks are gone; a leftover flick would be a strike
@@ -122,6 +126,57 @@ TEST(MashingLosesTheRealFight)
 	{
 		for (const double Interval : {0.08, 0.15, 0.27, 0.35, 0.5, 0.7}) { const auto R = Play(Seed, 60, false, false, 0, Interval); EXPECT(R.bLost && !R.bWon); }
 	}
+}
+
+TEST(ScribblingOneShapeLosesTheRealFight)
+{
+	int Wins = 0;
+	for (unsigned Seed = 1; Seed <= 12; ++Seed)
+	{
+		for (const EStrokeShape Shape : {EStrokeShape::Vee, EStrokeShape::Caret, EStrokeShape::Circle, EStrokeShape::Zigzag})
+		{
+			for (const double Interval : {0.3, 0.5, 0.7, 1.0, 1.4}) { const auto R = Play(Seed, 60, false, false, 0, Interval, Shape); Wins += R.bWon || !R.bLost; }
+		}
+	}
+	if (Wins) { std::printf("    %d of 240 scribbled fights won\n", Wins); }
+	EXPECT(Wins == 0);
+}
+
+TEST(BreakingHisSealHurtsHisStanceMore)
+{
+	double Posture[2] = {};
+	for (int Run = 0; Run < 2; ++Run)
+	{
+		FDuelConfig Config;
+		Config.SealBacklash = Run ? 25.0 : 0.0;
+		FDuel Duel(1, Config);
+		double DrawAt = 1e9;
+		EStrokeShape Shape = EStrokeShape::None;
+		for (double T = 0; T < 40 && !Duel.IsOver() && Posture[Run] == 0; T += 0.02)
+		{
+			if (T >= DrawAt) { Duel.Draw(Shape, EDir::None, EDir::None, T - 0.3, T); DrawAt = 1e9; }
+			for (const auto& E : Duel.Advance(T))
+			{
+				if (E.Type == EDuelEvent::AttackPlanned && E.Hit.Sigil != EStrokeShape::None) { DrawAt = E.Hit.ContactTime - 0.5; Shape = E.Hit.Sigil; }
+				if (E.Type == EDuelEvent::Player && E.Player.Defense.Attack.Sigil != EStrokeShape::None && E.Player.Defense.Result == EDefenseResult::PerfectDeflect) { Posture[Run] = Duel.GetEnemyPosture(); }
+			}
+		}
+	}
+	EXPECT(Posture[0] > 0 && Posture[1] > Posture[0]);
+}
+
+TEST(PracticeCannotBeLostAndHeNeverAttacks)
+{
+	FDuelConfig Config;
+	Config.bPractice = true;
+	FDuel Duel(1, Config);
+	int Landed = 0;
+	for (int I = 0; I < 40; ++I)
+	{
+		Duel.Draw(EStrokeShape::Vee, EDir::None, EDir::None, I + 0.7, I + 1.0);
+		for (const auto& E : Duel.Advance(I + 1.9)) { Landed += E.Type == EDuelEvent::StrikeResolved; EXPECT(E.Type != EDuelEvent::AttackPlanned && E.Type != EDuelEvent::EnemyBroken); }
+	}
+	EXPECT(Landed == 40 && !Duel.IsOver());
 }
 
 TEST(PlannedAttacksAreNeverChanged)

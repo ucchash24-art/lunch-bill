@@ -5,7 +5,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), fail = m => { console.lo
 (async () => {
   const server = http.createServer((q, r) => { const f = path.join(root, path.basename(q.url === '/' ? 'index.html' : q.url)); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': f.endsWith('js') ? 'text/javascript' : 'text/html' }); r.end(fs.readFileSync(f)); }).listen(0, '127.0.0.1');
   await new Promise(r => server.on('listening', r));
-  const browser = await chromium.launch(), touch = mode !== 'keys';
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), touch = mode !== 'keys';
   const viewport = { win: { width: 863, height: 360 }, lose: { width: 412, height: 839 }, keys: { width: 1024, height: 600 } }[mode];
   const page = await (await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 })).newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && !/fonts|ERR_|favicon|404/.test(m.text()) && errors.push(m.text()));
@@ -14,30 +14,39 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), fail = m => { console.lo
   const cdp = await page.context().newCDPSession(page), shot = n => page.screenshot({ path: `${out}/${mode}-${n}.png` });
   await shot('0-menu');
   const press = s => touch ? page.tap(s) : page.click(s); await press('#go');
-  const state = () => page.evaluate(() => duelTest()), D = [, [0, -1], [0, 1], [-1, 0], [1, 0]], K = [, 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], ANS = [1, 4, 3, 2, 1];
+  const state = () => page.evaluate(() => duelTest.state()), D = [, [0, -1], [0, 1], [-1, 0], [1, 0]], K = [, 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], ANS = [1, 4, 3, 2, 1, 4, 3, 4, 1, 4];
+  // This machine draws in software, so the picture is made small; the rules and the input are untouched.
+  await page.evaluate(() => duelTest.quality(.3));
   const T = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  const cx = viewport.width * .7, cy = viewport.height * .6, r = Math.min(viewport.width, viewport.height) * .16;
+  const cx = viewport.width * .7, cy = viewport.height * .6, m = Math.min(viewport.width, viewport.height), r = m * .16;
+  const SH = [, [[-1, 0], [1, 0]], [[-1, -1], [0, 1], [1, -1]], [[-1, 1], [0, -1], [1, 1]], Array.from({ length: 17 }, (_, i) => [Math.sin(i * .4), -Math.cos(i * .4)]), [[-1, -1], [1, -1], [-1, 1], [1, 1]]], KEY = [, 'ArrowRight', '1', '2', '4', '3'];
   const flick = async d => { if (!touch) return page.keyboard.press(K[d]); await T('touchStart', cx, cy); await T('touchMove', cx + D[d][0] * r * .5, cy + D[d][1] * r * .5); await T('touchMove', cx + D[d][0] * r, cy + D[d][1] * r); await T('touchEnd'); };
-  const tap = async () => { if (!touch) return page.keyboard.press('Space'); await T('touchStart', cx, cy); await T('touchEnd'); };
+  // Drawn by a slightly shaky hand.
+  const draw = async k => { if (!touch) return page.keyboard.press(KEY[k]); const p = SH[k], n = p.length > 9 ? 1 : 5, j = () => (Math.random() - .5) * m * .012; await T('touchStart', cx + p[0][0] * r, cy + p[0][1] * r); for (let i = 1; i < p.length; i++) for (let q = 1; q <= n; q++) await T('touchMove', cx + (p[i - 1][0] + (p[i][0] - p[i - 1][0]) * q / n) * r + j(), cy + (p[i - 1][1] + (p[i][1] - p[i - 1][1]) * q / n) * r + j()); await T('touchEnd'); };
   const done = new Set(), seen = new Set(), snap = async (k, n) => { if (!seen.has(k)) { seen.add(k); await shot(n || k); } };
-  const until = Date.now() + 100000; let s = await state(), opened = 0;
-  const lead = touch ? .05 : .03;
-  while (!s.over && Date.now() < until) {
+  const until = Date.now() + 140000; let s = await state(), opened = -9, turn = 0;
+  if (!s.practice) fail('first fight should start with practice');
+  if (mode === 'lose') await press('#skip'); else for (let i = 0; i < 5; i++) { for (let k = 0; k < 4 && s.step === i && s.practice; k++) { await draw([1, 2, 3, 5, 4][i]); await wait(400); s = await state(); if (!s.stepDone && s.step === i) await wait(500); else break; } await snap('practice-' + i); const t = Date.now(); while (s.practice && s.step === i && Date.now() - t < 4000) { await wait(60); s = await state(); } if (s.practice && s.step === i) { fail('practice stuck at ' + i); break; } }
+  await wait(200); s = await state(); if (s.practice) fail('practice did not lead to the fight'); if (await page.evaluate(() => { duelTest.quality(.3); return !document.getElementById('skip').hidden; })) fail('skip button still there');
+  const lead = touch ? .06 : .04;
+  while (!s.ended && Date.now() < until) {
     s = await state();
     if (mode !== 'lose') {
       const p = s.plans.find(p => !done.has(p.id) && p.at > s.wall - .02);
-      if (s.foe === 'broken' && s.now - opened > 1.5) { await wait(450); await snap('broken-' + s.phase); await tap(); opened = s.now; await wait(330); await snap('deathblow-' + s.phase); continue; }
-      if (p && p.at - s.wall < lead) { done.add(p.id); await flick(ANS[p.f]); if (p.i === p.n - 1) { await wait(70); await tap(); } await snap('answer-' + p.f); }
-      else if (p && p.at - s.wall > .28 && p.at - s.wall < .4) await snap('windup-' + p.f + (p.feint ? '-feint' : ''));
+      if (s.foe === 'broken' && s.now - opened > 2) { await wait(300); await snap('broken-' + s.phase); await draw([2, 5, 4][s.phase - 1]); opened = s.now; await wait(260); await snap('finish-' + s.phase); await wait(700); await snap('after-' + s.phase); continue; }
+      if (p && p.sigil) { if (s.wall > p.start + 1) { done.add(p.id); await snap('seal-' + p.sigil); await draw(p.sigil); await snap('sealed-' + p.sigil); } }
+      else if (p && (p.at - s.wall) / s.rate < lead + .02 && p.at - s.wall < lead + .02) { done.add(p.id); await flick(ANS[p.f]); if (p.i === p.n - 1) { await wait(90); await draw([2, 5, 1, 3, 4][turn++ % 5]); await snap('technique-' + (turn - 1) % 5); } else await snap('answer-' + p.f); }
+      else if (p && p.at - s.wall > .2 && p.at - s.wall < .33) await snap('windup-' + p.f + (p.feint ? '-feint' : ''));
       await wait(p && p.at - s.wall < .3 ? 2 : 12);
     } else { const p = s.plans.find(p => p.at > s.wall); if (p && p.at - s.wall < .06) await snap('hit-' + p.f); if (s.now > 2) await snap('early'); await wait(20); }
   }
-  s = await state(); await wait(2300); await shot('9-end');
+  for (let i = 0; i < 60 && !s.over; i++) { await wait(100); s = await state(); }
+  s = await state(); await wait(900); await shot('9-end');
   console.log(mode, JSON.stringify({ over: s.over, won: s.won, phase: s.phase, time: +s.now.toFixed(1), stats: { ...s.stats, err: undefined }, medianError: [...s.stats.err].sort((a, b) => a - b)[s.stats.err.length >> 1], slow: s.slow, frames: s.frames }));
   if (!s.over) fail('never finished'); if (mode === 'lose' ? s.won : !s.won) fail('wrong outcome');
   if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) fail('page wider than screen');
   // Fight again, pause, resume: the fight's clock must stop while paused.
-  await press('#go'); await wait(900); const a = await state(); if (a.over || a.now > 2 || !a.running) fail('restart ' + JSON.stringify(a));
+  await press('#go'); await wait(900); if ((await state()).practice) await press('#skip'); await wait(200); const a = await state(); if (a.over || a.now > 2.5 || !a.running) fail('restart ' + JSON.stringify(a));
   await press('#pause'); const b = await state(); await shot('8-paused'); await wait(700); const c = await state(); if (Math.abs(c.now - b.now) > .02 || c.running) fail('pause'); await press('#go'); await wait(250); const d = await state(); if (!d.running || d.now - c.now > .6 || d.now <= c.now) fail('resume ' + c.now + ' ' + d.now);
   if (errors.length) fail(errors.join(' | '));
   await browser.close(); server.close(); console.log(mode, process.exitCode ? 'FAILED' : 'passed');

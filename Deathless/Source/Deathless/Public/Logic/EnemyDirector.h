@@ -10,9 +10,11 @@
 
 namespace Deathless
 {
-	enum class EAttackFamily { Overhead, SlashRight, SlashLeft, Sweep, Thrust };
+	// Left and right are the player's. The new families use the same four directions, so
+	// nothing extra has to be learned to survive them; a seal asks for a shape instead.
+	enum class EAttackFamily { Overhead, SlashRight, SlashLeft, Sweep, Thrust, FallingRight, FallingLeft, RisingRight, LeapSmash, DrawCut, Seal };
 
-	inline FIncomingAttack MakeAttack(EAttackFamily Family, int Id, double ContactTime, double WindowScale = 1.0)
+	inline FIncomingAttack MakeAttack(EAttackFamily Family, int Id, double ContactTime, double WindowScale = 1.0, EStrokeShape Sigil = EStrokeShape::Vee)
 	{
 		using EDir = ESwipeDirection;
 		const unsigned Sides = DirectionBit(EDir::Left) | DirectionBit(EDir::Right);
@@ -52,6 +54,44 @@ namespace Deathless
 			A.Damage = 28.0;
 			A.PostureDamage = 28.0;
 			break;
+		case EAttackFamily::FallingRight: // diagonal, from high on the right
+			A.Answer = EDir::Right;
+			A.AlsoDeflects = DirectionBit(EDir::Up);
+			A.EvadeDirections = DirectionBit(EDir::Left);
+			A.Damage = 18.0;
+			break;
+		case EAttackFamily::FallingLeft:
+			A.Answer = EDir::Left;
+			A.AlsoDeflects = DirectionBit(EDir::Up);
+			A.EvadeDirections = DirectionBit(EDir::Right);
+			A.Damage = 18.0;
+			break;
+		case EAttackFamily::RisingRight: // diagonal, from low on the right
+			A.Answer = EDir::Right;
+			A.AlsoDeflects = DirectionBit(EDir::Down);
+			A.EvadeDirections = DirectionBit(EDir::Left);
+			A.Damage = 18.0;
+			break;
+		case EAttackFamily::LeapSmash:
+			A.Answer = EDir::Up;
+			A.EvadeDirections = Sides;
+			A.bGuardable = false;
+			A.Damage = 30.0;
+			A.PostureDamage = 34.0;
+			break;
+		case EAttackFamily::DrawCut: // sheathed, still, then one very fast cut
+			A.Answer = EDir::Right;
+			A.EvadeDirections = DirectionBit(EDir::Down);
+			A.Damage = 24.0;
+			A.PostureDamage = 26.0;
+			break;
+		case EAttackFamily::Seal:
+			A.Answer = EDir::None;
+			A.Sigil = Sigil;
+			A.bGuardable = false;
+			A.Damage = 26.0;
+			A.PostureDamage = 30.0;
+			break;
 		}
 		return A;
 	}
@@ -62,6 +102,7 @@ namespace Deathless
 		double Lead; // first hit: wind-up. Later hits: time since the previous contact
 		bool bFeint = false;
 		EAttackFamily FeintAs = EAttackFamily::Overhead; // what the wind-up pretends to be
+		EStrokeShape Sigil = EStrokeShape::None;
 	};
 
 	struct FPattern
@@ -84,18 +125,30 @@ namespace Deathless
 			{3, 1, {{F::SlashLeft, 0.85}}},
 			{4, 1, {{F::Sweep, 0.90}}},
 			{5, 1, {{F::SlashRight, 0.85}, {F::SlashLeft, 0.62}}},
+			{16, 1, {{F::FallingRight, 0.85}}},
+			{17, 1, {{F::FallingLeft, 0.85}}},
+			{18, 1, {{F::Seal, 2.60, false, F::Seal, EStrokeShape::Vee}}},
 			// Phase 2: combinations, a delay, and an attack guard cannot stop.
 			{6, 2, {{F::Overhead, 1.30}}},
 			{7, 2, {{F::Thrust, 0.85}}},
 			{8, 2, {{F::SlashLeft, 0.80}, {F::SlashRight, 0.50}}},
 			{9, 2, {{F::Overhead, 0.80}, {F::Sweep, 0.60}}},
 			{10, 2, {{F::SlashLeft, 0.80}, {F::SlashRight, 0.50}, {F::Overhead, 0.62}}},
+			{19, 2, {{F::RisingRight, 0.80}, {F::FallingLeft, 0.60}}},
+			{20, 2, {{F::LeapSmash, 1.15}}},
+			{21, 2, {{F::DrawCut, 1.45}}},
+			{22, 2, {{F::Seal, 2.40, false, F::Seal, EStrokeShape::Circle}}},
+			{23, 2, {{F::Seal, 2.40, false, F::Seal, EStrokeShape::Caret}}},
 			// Phase 3: feints and longer strings.
 			{11, 3, {{F::Sweep, 1.05, true, F::Overhead}}},
 			{12, 3, {{F::SlashLeft, 1.00, true, F::SlashRight}}},
 			{13, 3, {{F::SlashRight, 0.70}, {F::SlashLeft, 0.42}, {F::SlashRight, 0.42}, {F::Thrust, 0.70}}},
 			{14, 3, {{F::Overhead, 0.65}}},
 			{15, 3, {{F::Sweep, 0.75}, {F::Overhead, 0.48}}},
+			{24, 3, {{F::FallingRight, 0.70}, {F::FallingLeft, 0.46}, {F::RisingRight, 0.46}, {F::LeapSmash, 1.00}}},
+			{25, 3, {{F::DrawCut, 1.10}, {F::SlashLeft, 0.55}}},
+			{26, 3, {{F::Seal, 2.20, false, F::Seal, EStrokeShape::Zigzag}}},
+			{27, 3, {{F::SlashRight, 0.75}, {F::Seal, 1.90, false, F::Seal, EStrokeShape::Vee}}},
 		};
 		return Patterns;
 	}

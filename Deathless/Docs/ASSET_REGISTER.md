@@ -1,6 +1,6 @@
 # Asset register
 
-**The project contains no art, animation or audio.** Every row is an asset still to be made or bought. Record the source and licence here when a file is added, before it is merged.
+**The Unreal project contains no art, animation or audio.** The browser duel draws its fighters, shrine and sound in code (own work; three.js, MIT licence); they are for testing and are not final art. Every row is an asset still to be made or bought. Record the source and licence here when a file is added, before it is merged.
 
 Quality: `none` → `placeholder` → `candidate` → `production`. Only a person reviewing the asset in the game can mark it `production`, after both an art review (fits the agreed direction) and a technical review (scale, rig, budget, contact data). The same reviews apply to anything made with AI, and its tool and terms go in the source and licence columns.
 

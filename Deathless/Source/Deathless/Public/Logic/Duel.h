@@ -21,6 +21,7 @@ namespace Deathless
 		EAttackFamily FeintAs = EAttackFamily::Overhead;
 		double StartTime = 0.0;
 		double ContactTime = 0.0;
+		EStrokeShape Sigil = EStrokeShape::None;
 		int Index = 0;
 		int Count = 1;
 	};
@@ -38,12 +39,17 @@ namespace Deathless
 
 	struct FDuelConfig
 	{
+		// Drawing a technique takes longer than pressing a button, so openings last longer.
+		FDuelConfig() { Player.CounterSeconds = 0.9; Player.PunishSeconds = 0.8; }
+
 		FPlayerCombatConfig Player;
 		double WindowScale = 1.0;    // difficulty and accessibility
+		bool bPractice = false;      // he stands and takes it; nobody loses
 		double EnemyHealth = 150.0;  // phase 1; each later phase adds EnemyPerPhase
 		double EnemyPosture = 200.0;
 		double EnemyPerPhase = 50.0;
-		double BrokenSeconds = 2.6;
+		double BrokenSeconds = 3.2;  // long enough to draw a finisher
+		double SealBacklash = 25.0;  // extra posture when his own seal is broken
 		double HealOnPhase = 50.0;
 		int Phases = 3;
 	};
@@ -56,10 +62,15 @@ namespace Deathless
 			ResetEnemy();
 		}
 
-		FAttemptFeedback Flick(ESwipeDirection Direction, double Onset, double Recognized)
+		FAttemptFeedback Flick(ESwipeDirection Direction, double Onset, double Recognized, ESwipeDirection Alternate = ESwipeDirection::None)
 		{
 			AdvanceTo(Recognized);
-			return bOver ? FAttemptFeedback{} : Player.Flick(Direction, Onset, Recognized);
+			return bOver ? FAttemptFeedback{} : Player.Flick(Direction, Onset, Recognized, Alternate);
+		}
+		FAttemptFeedback Draw(EStrokeShape Shape, ESwipeDirection Direction, ESwipeDirection Alternate, double Onset, double Recognized)
+		{
+			AdvanceTo(Recognized);
+			return bOver ? FAttemptFeedback{} : Player.Draw(Shape, Direction, Alternate, Onset, Recognized);
 		}
 		void Tap(double Time)
 		{
@@ -122,7 +133,7 @@ namespace Deathless
 				NextPatternAt = Now + 0.7;
 				Emit(EDuelEvent::EnemyRecovered, Now);
 			}
-			if (!bBroken && Now >= NextPatternAt)
+			if (!bBroken && !Config.bPractice && Now >= NextPatternAt)
 			{
 				StartPattern(Now);
 			}
@@ -136,6 +147,10 @@ namespace Deathless
 			{
 			case ECombatEvent::Defended:
 				HitPosture(Event.Time, Event.Effect.AttackerPosture);
+				if (Event.Defense.Attack.Sigil != EStrokeShape::None && Event.Defense.Result == EDefenseResult::PerfectDeflect)
+				{
+					HitPosture(Event.Time, Config.SealBacklash);
+				}
 				break;
 			case ECombatEvent::StrikeStarted:
 				if (bBroken && Event.Strike.Kind == EStrikeKind::Deathblow)
@@ -158,12 +173,16 @@ namespace Deathless
 		void ResolveStrike(const FCombatEvent& Event)
 		{
 			const EEnemyStance Stance = StanceAt(Event.Time);
-			const FStrikeEffect Effect = ComputeStrikeEffect(Event.Strike.Kind, Stance);
+			const FStrikeEffect Effect = ComputeStrikeEffect(Event.Strike.Kind, Stance, Event.Strike.Shape);
 			FDuelEvent& Out = Emit(EDuelEvent::StrikeResolved, Event.Time);
 			Out.Player = Event;
 			Out.Strike = Effect;
 			Out.Stance = Stance;
 
+			if (Config.bPractice)
+			{
+				return;
+			}
 			if (Effect.bDeathblow)
 			{
 				WinPhase(Event.Time);
@@ -223,7 +242,7 @@ namespace Deathless
 			// The opening teaches: a slow overhead, then something that needs a different answer.
 			static const std::vector<FPattern> Lesson = {
 				{101, 1, {{F::Overhead, 1.40}}}, {102, 1, {{F::Sweep, 1.20}}}, {103, 1, {{F::SlashRight, 1.10}}},
-				{104, 1, {{F::SlashLeft, 1.10}}}, {105, 1, {{F::SlashRight, 0.95}, {F::SlashLeft, 0.70}, {F::Overhead, 0.80}}}};
+				{104, 1, {{F::SlashLeft, 1.10}}}, {106, 1, {{F::Seal, 3.00, false, F::Seal, EStrokeShape::Vee}}}, {105, 1, {{F::SlashRight, 0.95}, {F::SlashLeft, 0.70}, {F::Overhead, 0.80}}}};
 			const bool bTeaching = LessonStep < int(Lesson.size()) && Phase == 1;
 			const FPattern& Pattern = bTeaching ? Lesson[size_t(LessonStep++)] : Director.Choose(Phase);
 
@@ -237,13 +256,14 @@ namespace Deathless
 				Plan.Family = Hit.Family;
 				Plan.bFeint = Hit.bFeint;
 				Plan.FeintAs = Hit.FeintAs;
+				Plan.Sigil = Hit.Sigil;
 				Plan.StartTime = Contact;
 				Contact += Hit.Lead;
 				Plan.ContactTime = Contact;
 				Plan.Index = int(I);
 				Plan.Count = int(Pattern.Hits.size());
 				Planned.push_back(Plan);
-				Player.AddAttack(MakeAttack(Hit.Family, Plan.Id, Contact, Config.WindowScale));
+				Player.AddAttack(MakeAttack(Hit.Family, Plan.Id, Contact, Config.WindowScale, Hit.Sigil));
 				Emit(EDuelEvent::AttackPlanned, Now).Hit = Plan;
 			}
 			// Longer strings earn a longer rest, and later phases press harder.
@@ -296,7 +316,7 @@ namespace Deathless
 			return Events.back();
 		}
 
-		static constexpr double RecoverSeconds = 0.60;
+		static constexpr double RecoverSeconds = 0.75;
 
 		FDuelConfig Config;
 		FPlayerCombat Player;

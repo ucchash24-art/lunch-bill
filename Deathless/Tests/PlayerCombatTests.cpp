@@ -334,6 +334,120 @@ TEST(WholeFightIsFrameRateIndependent)
 	}
 }
 
+static std::vector<FCombatEvent> DrawAt(FPlayerCombat& P, EStrokeShape Shape, double Onset, double Done, double Until)
+{
+	P.Draw(Shape, EDir::None, EDir::None, Onset, Done);
+	return P.Advance(Until);
+}
+
+TEST(EachShapeIsADifferentTechnique)
+{
+	const auto Contact = [](EStrokeShape Shape) { FPlayerCombat P; return Of(DrawAt(P, Shape, 0.8, 1.0, 3.0), EType::StrikeLanded); };
+	EXPECT(Contact(EStrokeShape::Zigzag).size() == 3 && Contact(EStrokeShape::Vee).size() == 1);
+	EXPECT(Contact(EStrokeShape::Vee)[0].Time > Contact(EStrokeShape::Circle)[0].Time);
+	EXPECT(Contact(EStrokeShape::None).empty());
+	EXPECT(ComputeStrikeEffect(EStrikeKind::Attack, EEnemyStance::Guarding, EStrokeShape::Vee).EnemyPosture > 2.0 * ComputeStrikeEffect(EStrikeKind::Attack, EEnemyStance::Guarding, EStrokeShape::Zigzag).EnemyPosture);
+}
+
+TEST(AStrokeBegunInAnOpeningKeepsIt)
+{
+	const auto Kind = [](double Onset, double Done)
+	{
+		FPlayerCombat P;
+		P.AddAttack(Overhead(1, 1.0));
+		P.Flick(EDir::Up, 1.0, 1.0);
+		return Of(DrawAt(P, EStrokeShape::Vee, Onset, Done, 4.0), EType::StrikeStarted)[0].Strike.Kind;
+	};
+	EXPECT(Kind(1.5, 1.95) == EStrikeKind::Counter);
+	EXPECT(Kind(1.7, 1.95) == EStrikeKind::Attack);
+	EXPECT(Kind(1.5, 3.5) == EStrikeKind::Attack); // no keeping it alive with an endless scribble
+}
+
+TEST(AWhirlTurnsBladesAsideButNotTwiceInARow)
+{
+	FPlayerCombat P;
+	P.AddAttack(Overhead(1, 1.2));
+	P.AddAttack(Overhead(2, 2.2));
+	P.Draw(EStrokeShape::Circle, EDir::None, EDir::None, 0.7, 1.0);
+	P.Advance(1.9);
+	P.Draw(EStrokeShape::Circle, EDir::None, EDir::None, 1.8, 2.0);
+	FPlayerCombat Q;
+	Q.AddAttack(Overhead(1, 1.2));
+	const auto First = Of(DrawAt(Q, EStrokeShape::Circle, 0.7, 1.0, 1.9), EType::Defended);
+	const auto Second = Of(P.Advance(3.0), EType::Defended);
+	EXPECT(First.size() == 1 && First[0].Defense.Result == EDefenseResult::GoodDeflect);
+	EXPECT(Second.size() == 1 && Second[0].Defense.Result == EDefenseResult::Hit);
+}
+
+TEST(ALeapPassesOverLowAttacksOnly)
+{
+	const auto Result = [](EDir Evade)
+	{
+		FPlayerCombat P;
+		FIncomingAttack A = Overhead(1, 1.2);
+		A.EvadeDirections = DirectionBit(Evade);
+		P.AddAttack(A);
+		return Of(DrawAt(P, EStrokeShape::Caret, 0.7, 1.0, 2.0), EType::Defended)[0].Defense.Result;
+	};
+	EXPECT(Result(EDir::Up) == EDefenseResult::Evaded && Result(EDir::Down) == EDefenseResult::Hit);
+}
+
+TEST(ASealIsBrokenOnlyByItsShape)
+{
+	const auto Try = [](std::vector<EStrokeShape> Shapes)
+	{
+		FPlayerCombat P;
+		FIncomingAttack A = Overhead(1, 3.0);
+		A.Sigil = EStrokeShape::Vee;
+		A.bGuardable = false;
+		P.AddAttack(A);
+		P.BeginGuard(0.5, 0.5);
+		double T = 1.5;
+		for (const EStrokeShape Shape : Shapes) { P.Draw(Shape, EDir::Up, EDir::None, T, T + 0.3); T += 0.5; }
+		return Of(P.Advance(4.0), EType::Defended)[0].Defense.Result;
+	};
+	EXPECT(Try({EStrokeShape::Vee}) == EDefenseResult::PerfectDeflect);
+	EXPECT(Try({EStrokeShape::Line, EStrokeShape::Circle, EStrokeShape::Vee}) == EDefenseResult::PerfectDeflect); // may try again
+	EXPECT(Try({EStrokeShape::Line, EStrokeShape::Circle}) == EDefenseResult::Hit);
+	EXPECT(Try({}) == EDefenseResult::Hit);
+
+	FPlayerCombat P; // and the player is told which mistake it was
+	FIncomingAttack A = Overhead(1, 3.0);
+	A.Sigil = EStrokeShape::Vee;
+	P.AddAttack(A);
+	EXPECT(P.Draw(EStrokeShape::Circle, EDir::None, EDir::None, 1.5, 1.8).Verdict == EAttemptVerdict::WrongShape);
+	EXPECT(P.Draw(EStrokeShape::Vee, EDir::None, EDir::None, 2.0, 2.3).Verdict == EAttemptVerdict::Accepted);
+}
+
+TEST(ADiagonalAttackAcceptsEitherOfItsDirections)
+{
+	for (const EDir Direction : {EDir::Up, EDir::Down, EDir::Right})
+	{
+		FPlayerCombat P;
+		FIncomingAttack A = Overhead(1, 1.0);
+		A.Answer = EDir::Right;
+		A.AlsoDeflects = DirectionBit(EDir::Up);
+		A.EvadeDirections = 0;
+		P.AddAttack(A);
+		P.Flick(Direction, 1.0, 1.0);
+		const bool bDeflected = Of(P.Advance(2.0), EType::Defended)[0].Defense.Result == EDefenseResult::PerfectDeflect;
+		EXPECT(bDeflected == (Direction != EDir::Down));
+	}
+}
+
+TEST(ADiagonalLineTakesTheDirectionThatWorks)
+{
+	const auto Result = [](EDir Main, EDir Other)
+	{
+		FPlayerCombat P;
+		P.AddAttack(Overhead(1, 1.0));
+		P.Flick(Main, 1.0, 1.0, Other);
+		return Of(P.Advance(2.0), EType::Defended)[0].Defense.Result;
+	};
+	EXPECT(Result(EDir::Down, EDir::Up) == EDefenseResult::PerfectDeflect);
+	EXPECT(Result(EDir::Down, EDir::None) == EDefenseResult::Hit);
+}
+
 // Random fights with crowded blows and inputs, where one slow frame can cover several events.
 TEST(RandomFightsAreFrameRateIndependent)
 {
