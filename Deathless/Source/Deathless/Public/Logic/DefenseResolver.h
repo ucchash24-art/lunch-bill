@@ -102,7 +102,7 @@ namespace Deathless
 
 		// Drawing takes time, so a seal can be broken at any moment before it lands. A wrong
 		// shape costs only the time spent drawing it.
-		FAttemptFeedback RespondShape(EStrokeShape Shape, double Recognized)
+		FAttemptFeedback RespondShape(EStrokeShape Shape, double Recognized, bool bOverpowers = false)
 		{
 			Settle(Recognized);
 			if (!HasSigil(Recognized))
@@ -114,12 +114,12 @@ namespace Deathless
 			{
 				return {EAttemptVerdict::Busy, P.Attack.Id, 0.0, Reason};
 			}
-			if (Shape != P.Attack.Sigil)
+			if (Shape != P.Attack.Sigil && !bOverpowers)
 			{
 				return {EAttemptVerdict::WrongShape, P.Attack.Id};
 			}
 			P.State = EState::Answered;
-			P.Answer = EDefenseResult::PerfectDeflect;
+			P.Answer = Shape == P.Attack.Sigil ? EDefenseResult::PerfectDeflect : EDefenseResult::GoodDeflect;
 			P.AnsweredAt = Recognized;
 			return {EAttemptVerdict::Accepted, P.Attack.Id};
 		}

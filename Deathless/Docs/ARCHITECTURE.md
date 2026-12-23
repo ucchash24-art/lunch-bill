@@ -37,7 +37,7 @@ Rules that keep it that way:
 |---|---|
 | `Public/Logic/GestureRecognizer.h` | Pointer and stick motion to tap, hold and swipe |
 | `Public/Logic/TouchGestures.h` | Several fingers to the same gestures, with one shared guard |
-| `Public/Logic/StrokeInput.h` | A drawn stroke to a tap, hold, cut or shape. **Replaces the two above**; Unreal's input component has not moved to it yet |
+| `Public/Logic/StrokeInput.h` | Any drawing to a list of cuts and spins, with its power. **Replaces the two above**; Unreal's input component has not moved to it yet |
 | `Public/Logic/DeflectTiming.h` | Grades an input as perfect, good, early or late |
 | `Public/Logic/DefenseResolver.h` | Ends each incoming attack as deflected, evaded, guarded or hit, with the reason |
 | `Public/Logic/Posture.h` | Posture build-up, recovery and break |
@@ -74,19 +74,23 @@ The first Pixel 8 playtest found this hard to understand and slow lines were ign
 
 ### Drawing (built, in the browser duel)
 
-| Draw | With a blade coming | Otherwise |
-|---|---|---|
-| Line | Deflects or evades, by direction | Cut |
-| V | Heavy, slow, cracks his stance | Split |
-| Peak | Low attacks pass beneath | Leap |
-| Zigzag | Three quick cuts | Flurry |
-| Circle | Turns aside everything that lands during it, then rests 2.5 s | Whirl |
-| Tap or hold | | Quick cut, or guard |
+**Any drawing works, and she performs it.** `ReadDrawing` turns a path into up to eight moves:
 
-- A line fires the moment it is long enough while a blade is close. Every other stroke is read when the finger lifts.
-- Lines count at any speed. Only a finger that is truly still becomes a guard.
-- After a perfect deflect the same shapes are counters. On a broken enemy each is a finisher.
-- **Seals.** He paints a shape in the air. Only drawing the same shape stops it; a wrong one can be corrected in time.
+| In the drawing | Becomes |
+|---|---|
+| A straight or gently curved part | A cut at that exact angle |
+| A corner | The start of the next cut |
+| A loop | A spin that turns aside whatever lands during it, then rests 2.5 s |
+| A peak | A cut that also passes over low attacks |
+| Size and number of moves | Power from 0 to 1, shown as five tiers |
+
+- Power raises damage and posture pressure. It costs commitment: the move lasts longer, and a plain attack can be punished.
+- After a perfect deflect or evade he gives ground until the last cut has landed, so a big counter is safe. An attack he has already begun is never changed.
+- A stroke begun during an opening keeps it for up to 2.5 s of drawing.
+- With a blade coming, a line fires the moment it is long enough. Everything else is read when the finger lifts.
+- Lines count at any speed. Only a finger that is truly still becomes a guard. A tap is a quick cut.
+- Endless scribbling loses: tested over 60 fights.
+- **Seals.** He paints a shape in the air. Copying it breaks it perfectly and opens a counter. Any drawing of tier 4 or more smashes through, without the counter. Anything weaker can be corrected in time.
 
 Input Actions are created in code for now, so the project starts without any binary asset. M1 replaces them with `IA_`/`IMC_` assets, which the rebinding menu needs.
 
@@ -114,7 +118,7 @@ Each enemy attack names the direction that deflects it and the directions that e
 | Rising diagonal, from the right | Right, or down | Left | Up |
 | Leaping smash, cannot be guarded | Up | Left or right | Down |
 | Draw cut from stillness | Right | Down: duck | Left, up |
-| Seal, cannot be guarded | The same shape | None | Any other shape |
+| Seal, cannot be guarded | The same shape, or any tier 4 drawing | None | Anything weaker |
 
 With no attack within 400 ms, a flick is an attack in that direction.
 

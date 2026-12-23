@@ -336,17 +336,15 @@ TEST(WholeFightIsFrameRateIndependent)
 
 static std::vector<FCombatEvent> DrawAt(FPlayerCombat& P, EStrokeShape Shape, double Onset, double Done, double Until)
 {
-	P.Draw(Shape, EDir::None, EDir::None, Onset, Done);
+	P.Draw(TidyDrawing(Shape), Onset, Done);
 	return P.Advance(Until);
 }
 
-TEST(EachShapeIsADifferentTechnique)
+TEST(ADrawingLandsOncePerPart)
 {
 	const auto Contact = [](EStrokeShape Shape) { FPlayerCombat P; return Of(DrawAt(P, Shape, 0.8, 1.0, 3.0), EType::StrikeLanded); };
-	EXPECT(Contact(EStrokeShape::Zigzag).size() == 3 && Contact(EStrokeShape::Vee).size() == 1);
-	EXPECT(Contact(EStrokeShape::Vee)[0].Time > Contact(EStrokeShape::Circle)[0].Time);
-	EXPECT(Contact(EStrokeShape::None).empty());
-	EXPECT(ComputeStrikeEffect(EStrikeKind::Attack, EEnemyStance::Guarding, EStrokeShape::Vee).EnemyPosture > 2.0 * ComputeStrikeEffect(EStrikeKind::Attack, EEnemyStance::Guarding, EStrokeShape::Zigzag).EnemyPosture);
+	EXPECT(Contact(EStrokeShape::Zigzag).size() == 3 && Contact(EStrokeShape::Vee).size() == 2 && Contact(EStrokeShape::Circle).size() == 1);
+	EXPECT(Contact(EStrokeShape::Zigzag)[2].Strike.Hit == 3);
 }
 
 TEST(AStrokeBegunInAnOpeningKeepsIt)
@@ -356,11 +354,11 @@ TEST(AStrokeBegunInAnOpeningKeepsIt)
 		FPlayerCombat P;
 		P.AddAttack(Overhead(1, 1.0));
 		P.Flick(EDir::Up, 1.0, 1.0);
-		return Of(DrawAt(P, EStrokeShape::Vee, Onset, Done, 4.0), EType::StrikeStarted)[0].Strike.Kind;
+		return Of(DrawAt(P, EStrokeShape::Vee, Onset, Done, 7.0), EType::StrikeStarted)[0].Strike.Kind;
 	};
 	EXPECT(Kind(1.5, 1.95) == EStrikeKind::Counter);
 	EXPECT(Kind(1.7, 1.95) == EStrikeKind::Attack);
-	EXPECT(Kind(1.5, 3.5) == EStrikeKind::Attack); // no keeping it alive with an endless scribble
+	EXPECT(Kind(1.5, 5.0) == EStrikeKind::Attack); // no keeping it alive with an endless scribble
 }
 
 TEST(AWhirlTurnsBladesAsideButNotTwiceInARow)
@@ -368,9 +366,9 @@ TEST(AWhirlTurnsBladesAsideButNotTwiceInARow)
 	FPlayerCombat P;
 	P.AddAttack(Overhead(1, 1.2));
 	P.AddAttack(Overhead(2, 2.2));
-	P.Draw(EStrokeShape::Circle, EDir::None, EDir::None, 0.7, 1.0);
+	P.Draw(TidyDrawing(EStrokeShape::Circle), 0.7, 1.0);
 	P.Advance(1.9);
-	P.Draw(EStrokeShape::Circle, EDir::None, EDir::None, 1.8, 2.0);
+	P.Draw(TidyDrawing(EStrokeShape::Circle), 1.8, 2.0);
 	FPlayerCombat Q;
 	Q.AddAttack(Overhead(1, 1.2));
 	const auto First = Of(DrawAt(Q, EStrokeShape::Circle, 0.7, 1.0, 1.9), EType::Defended);
@@ -403,7 +401,7 @@ TEST(ASealIsBrokenOnlyByItsShape)
 		P.AddAttack(A);
 		P.BeginGuard(0.5, 0.5);
 		double T = 1.5;
-		for (const EStrokeShape Shape : Shapes) { P.Draw(Shape, EDir::Up, EDir::None, T, T + 0.3); T += 0.5; }
+		for (const EStrokeShape Shape : Shapes) { P.Draw(TidyDrawing(Shape), T, T + 0.3); T += 0.5; }
 		return Of(P.Advance(4.0), EType::Defended)[0].Defense.Result;
 	};
 	EXPECT(Try({EStrokeShape::Vee}) == EDefenseResult::PerfectDeflect);
@@ -415,8 +413,8 @@ TEST(ASealIsBrokenOnlyByItsShape)
 	FIncomingAttack A = Overhead(1, 3.0);
 	A.Sigil = EStrokeShape::Vee;
 	P.AddAttack(A);
-	EXPECT(P.Draw(EStrokeShape::Circle, EDir::None, EDir::None, 1.5, 1.8).Verdict == EAttemptVerdict::WrongShape);
-	EXPECT(P.Draw(EStrokeShape::Vee, EDir::None, EDir::None, 2.0, 2.3).Verdict == EAttemptVerdict::Accepted);
+	EXPECT(P.Draw(TidyDrawing(EStrokeShape::Circle), 1.5, 1.8).Verdict == EAttemptVerdict::WrongShape);
+	EXPECT(P.Draw(TidyDrawing(EStrokeShape::Vee), 2.0, 2.3).Verdict == EAttemptVerdict::Accepted);
 }
 
 TEST(ADiagonalAttackAcceptsEitherOfItsDirections)

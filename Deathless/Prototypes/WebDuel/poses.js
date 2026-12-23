@@ -53,3 +53,11 @@ export const ME = {
   passed: P({ p: [.5, .7, 3.5], yaw: .9, lean: .3, h: [-.55, 1.1, .4], b: [-.85, -.2, .45], l: [.25, 3.9, 0], r: [.75, 3.1, 0], hp: .2 }),
   sheathe: P({ p: [.5, .92, 3.6], yaw: .3, lean: .04, h: [.2, 1.02, .24], b: [.35, -.35, -.85], l: [.32, 3.7, 0], r: [.7, 3.5, 0], hp: .3 })
 };
+// A cut at any angle: wind-up, contact, follow-through. This is how a drawing is performed.
+export function cutAt(angle, i, tier) {
+  const c = Math.cos(angle), s = Math.sin(angle), z = .24 + i * .1, k = i % 2, big = .85 + tier * .07, L = f => k ? [-.2, f - .3, 0] : [-.2, f + .1, 0], R = f => k ? [.22, f + .3, 0] : [.22, f - .4, 0], air = s > .55 && tier > 2 ? .55 : 0;
+  return [P({ p: [-.06 * c, .92 - .22 * Math.max(0, s), z - .22], yaw: -.8 * c, lean: .1 + .2 * Math.max(0, s), roll: -.08 * c, h: [-.5 * c * big, 1.28 - .66 * s, .08], b: [-.75 * c, -.75 * s + .1, -.5], l: L(z - .2), r: R(z - .2), hy: .2 * c }),
+    P({ p: [0, .85, z + .1], yaw: 0, lean: .26, h: [.08 * c, 1.24, .76], b: [.15 * c, .1 * s, 1], l: L(z + .1), r: R(z + .1) }),
+    P({ p: [.06 * c, .86 + .12 * s + air, z + .16], yaw: .85 * c, lean: .2 - .25 * s, roll: .1 * c, h: [.52 * c * big, 1.24 + .5 * s, .46], b: [.85 * c, .8 * s, .35], l: air ? [-.2, z + .5, .7] : L(z + .16), r: air ? [.22, z - .1, .45] : R(z + .16), hy: -.2 * c })];
+}
+export const spinAt = (dir, i) => ME.spin.map(q => { const r = copy(dir > 0 ? q : flip(q)); r.p[2] += i * .08; r.l[1] += i * .08; r.r[1] += i * .08; return r; });

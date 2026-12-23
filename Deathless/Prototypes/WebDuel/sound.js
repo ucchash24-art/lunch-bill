@@ -29,6 +29,7 @@ export const sfx = {
   death() { tone(58, 1.6, 1, 'sine', 26); hiss(6000, .9, .7, 150, .5); [1760, 2640].forEach(f => tone(f, 2, .09, 'sine', f, .12)); },
   thunder() { hiss(260, 2.2, .9, 60, .4, 'lowpass', .25); tone(50, 1.8, .5, 'sine', 25, .3); },
   drum(at = 0, v = .55) { tone(92, .4, v, 'sine', 44, at); hiss(300, .05, v * .4, 120, .7, 'bandpass', at); },
+  art(tier) { for (let i = 0; i <= tier; i++) tone(SCALE[Math.min(5, i)] * 2, .5, .09, 'triangle', SCALE[Math.min(5, i)] * 2, i * .045); if (tier > 3) hiss(300, .7, .35, 5000, 1.2); if (tier > 4) sfx.drum(.05, .8); },
   step() { hiss(500, .07, .12, 200, .7); }
 };
 // Drums and a plucked string, busier each phase.

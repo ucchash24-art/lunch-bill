@@ -65,7 +65,7 @@ static FBotResult Play(unsigned Seed, int Fps, bool bAnswer, bool bCounter, doub
 		{
 			const auto In = Inputs[0];
 			Inputs.erase(Inputs.begin());
-			if (In.Shape != EStrokeShape::Line) { Duel.Draw(In.Shape, EDir::None, EDir::None, In.Time - 0.3, In.Time); }
+			if (In.Shape != EStrokeShape::Line) { Duel.Draw(TidyDrawing(In.Shape), In.Time - 0.3, In.Time); }
 			else if (In.Flick == EDir::None) { Duel.Tap(In.Time); } else { Duel.Flick(In.Flick, In.Time, In.Time); }
 		}
 		for (const FDuelEvent& E : Duel.Advance(Now))
@@ -154,7 +154,7 @@ TEST(BreakingHisSealHurtsHisStanceMore)
 		EStrokeShape Shape = EStrokeShape::None;
 		for (double T = 0; T < 40 && !Duel.IsOver() && Posture[Run] == 0; T += 0.02)
 		{
-			if (T >= DrawAt) { Duel.Draw(Shape, EDir::None, EDir::None, T - 0.3, T); DrawAt = 1e9; }
+			if (T >= DrawAt) { Duel.Draw(TidyDrawing(Shape), T - 0.3, T); DrawAt = 1e9; }
 			for (const auto& E : Duel.Advance(T))
 			{
 				if (E.Type == EDuelEvent::AttackPlanned && E.Hit.Sigil != EStrokeShape::None) { DrawAt = E.Hit.ContactTime - 0.5; Shape = E.Hit.Sigil; }
@@ -173,10 +173,10 @@ TEST(PracticeCannotBeLostAndHeNeverAttacks)
 	int Landed = 0;
 	for (int I = 0; I < 40; ++I)
 	{
-		Duel.Draw(EStrokeShape::Vee, EDir::None, EDir::None, I + 0.7, I + 1.0);
+		Duel.Draw(TidyDrawing(EStrokeShape::Vee), I + 0.7, I + 1.0);
 		for (const auto& E : Duel.Advance(I + 1.9)) { Landed += E.Type == EDuelEvent::StrikeResolved; EXPECT(E.Type != EDuelEvent::AttackPlanned && E.Type != EDuelEvent::EnemyBroken); }
 	}
-	EXPECT(Landed == 40 && !Duel.IsOver());
+	EXPECT(Landed == 80 && !Duel.IsOver());
 }
 
 TEST(PlannedAttacksAreNeverChanged)

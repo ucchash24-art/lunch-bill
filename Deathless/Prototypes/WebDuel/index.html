@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Deathless duel test</title>
-<meta name="claude:search" content="A playable 3D samurai duel for phone or computer, controlled by drawing. Lines cut and deflect; a V, a peak, a zigzag and a circle are sword techniques; the masked ronin paints seals that are broken by copying them. Cel-shaded fighters before a shrine gate at dusk, in a storm and in snow. Also: parry game, gesture combat, drawing game.">
+<meta name="claude:search" content="A playable 3D samurai duel for phone or computer, controlled by drawing anything. Swipes are cuts, corners add more cuts, loops are spins, and big wild drawings become masterpieces the swordswoman performs. Deflect the masked ronin, break his painted seals, and fight through dusk, storm and snow. Also: parry game, gesture combat, drawing game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
 <style>
@@ -32,7 +32,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 @media(orientation:landscape){#coach{left:62%;right:2%;bottom:6%}}
 @media(orientation:portrait){.panel{align-content:end;background:linear-gradient(0deg,#170c14f2 0 50%,#170c1400 74%)}.life{width:min(330px,62vw)}#say{left:0;right:0;width:auto;top:17%}#talk{top:58px}#skip{top:auto;right:10px;bottom:74px}#coach{bottom:15%}}
 h1{font:400 clamp(34px,11vmin,52px)/1.05 var(--show);margin:0}p{margin:0}
-#moves{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0;padding:0;list-style:none;width:100%}#moves li{text-align:center;font-weight:700;font-size:14px;line-height:1.2}#moves svg{display:block;width:44px;height:44px;margin:0 auto;fill:none;stroke:var(--gold);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+#moves{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0;padding:0;list-style:none;width:100%}#moves li{text-align:center;font-weight:700;font-size:14px;line-height:1.2}#moves svg{display:block;width:44px;height:44px;margin:0 auto;fill:none;stroke:var(--gold);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
 .row{display:flex;flex-wrap:wrap;gap:9px}
 button.b{font:700 16px/1 "Zen Kaku Gothic New",system-ui,sans-serif;min-height:46px;padding:0 17px;border:2px solid var(--bone);background:none;color:var(--bone);cursor:pointer}
 button.b.go{background:var(--red);border-color:var(--red);font-size:19px;padding:0 30px}button.b[aria-pressed=true]{background:var(--bone);color:var(--ink)}
@@ -49,7 +49,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 <button id="pause" aria-label="Pause" hidden></button><button id="skip" hidden>Skip practice</button>
 <section class="panel" id="menu">
   <h1 id="title">Deathless</h1>
-  <p id="lead">Your finger is the sword. Draw a line across his blade as it lands.</p>
+  <p id="lead">Draw anything. Suzu fights exactly what you draw, and bigger drawings hit harder.</p>
   <ul id="moves"></ul>
   <div class="row"><button class="b go" id="go">Loading</button><button class="b" id="practice">Practise</button><button class="b" id="copy" hidden>Copy results</button><button class="b" id="fix" hidden></button></div>
   <div class="row"><button class="b" id="strict" aria-pressed="false">Strict timing</button><button class="b" id="hints" aria-pressed="true">Guides</button></div>

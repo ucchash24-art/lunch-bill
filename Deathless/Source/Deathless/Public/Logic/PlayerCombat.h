@@ -21,8 +21,8 @@ namespace Deathless
 	{
 		EStrikeKind Kind = EStrikeKind::Attack;
 		ESwipeDirection Direction = ESwipeDirection::None;
-		EStrokeShape Shape = EStrokeShape::Line;
-		int Hit = 1; // which hit of a flurry
+		FDrawing Drawing;
+		int Hit = 1; // which part of the drawing is landing
 		int Chain = 0; // position in the current run of strikes, from 1
 		double StartTime = 0.0;
 		double ContactTime = 0.0;
@@ -45,7 +45,8 @@ namespace Deathless
 		double PunishSeconds = 0.50;   // after a perfect evade
 		double ChainSeconds = 0.35;    // pause that ends a run of strikes
 		double WhirlRest = 2.5;        // before a whirl can turn blades aside again
-		double LongestStroke = 1.2;    // a stroke begun during an opening still uses it
+		int SmashTier = 4;             // a drawing this strong breaks any seal
+		double LongestStroke = 2.5;    // a stroke begun during an opening still uses it
 		double HitStun = 0.35;         // stops attacking, never defending
 		FDefenseConfig Defense;
 		FPostureConfig Posture;
@@ -61,23 +62,23 @@ namespace Deathless
 		void AddAttack(const FIncomingAttack& Attack) { Resolver.AddAttack(Attack); }
 		bool CancelAttack(int Id) { return Resolver.CancelAttack(Id); }
 
-		// A finished drawing. Lines go to Flick. Other shapes break a seal, or strike.
-		FAttemptFeedback Draw(EStrokeShape Shape, ESwipeDirection Direction, ESwipeDirection Alternate, double Onset, double Recognized)
+		// A finished drawing. A line can answer an attack. Anything else breaks a seal, or strikes.
+		FAttemptFeedback Draw(const FDrawing& Drawing, double Onset, double Recognized)
 		{
+			if (Drawing.Shape == EStrokeShape::Line)
+			{
+				return Answer(Drawing, Onset, Recognized);
+			}
 			AdvanceTo(Recognized);
-			if (IsDefeated() || Shape == EStrokeShape::None)
+			if (IsDefeated())
 			{
 				return {};
 			}
-			if (Shape == EStrokeShape::Line)
-			{
-				return Flick(Direction, Onset, Recognized, Alternate);
-			}
 			if (Resolver.HasSigil(Recognized))
 			{
-				return Resolver.RespondShape(Shape, Recognized);
+				return Resolver.RespondShape(Drawing.Shape, Recognized, Drawing.Tier >= Config.SmashTier);
 			}
-			Queued = FQueuedStrike{Recognized, Direction, Shape, Onset};
+			Queued = FQueuedStrike{Recognized, Drawing, Onset};
 			return {};
 		}
 
@@ -88,26 +89,9 @@ namespace Deathless
 		// offers a second direction, used when it is the one that answers the attack.
 		FAttemptFeedback Flick(ESwipeDirection Direction, double Onset, double Recognized, ESwipeDirection Alternate = ESwipeDirection::None)
 		{
-			AdvanceTo(Recognized);
-			if (Alternate != ESwipeDirection::None && !Resolver.Accepts(Direction) && Resolver.Accepts(Alternate))
-			{
-				Direction = Alternate;
-			}
-			if (IsDefeated())
-			{
-				return {};
-			}
-			if (Strike && !bStrikeLanded && Resolver.HasThreat(Onset)
-				&& Onset <= Strike->StartTime + StrikeTiming(Strike->Kind, Strike->Shape).CancelUntil)
-			{
-				StopStrike(Recognized);
-			}
-			const FAttemptFeedback Feedback = Resolver.Respond(Direction, Onset, Recognized);
-			if (Feedback.Verdict == EAttemptVerdict::NoAttack)
-			{
-				Queued = FQueuedStrike{Recognized, Direction, EStrokeShape::Line, Onset};
-			}
-			return Feedback;
+			FDrawing Cut = PlainCut(Direction);
+			Cut.Alternate = Alternate;
+			return Answer(Cut, Onset, Recognized);
 		}
 
 		void Tap(double Time)
@@ -115,7 +99,7 @@ namespace Deathless
 			AdvanceTo(Time);
 			if (!IsDefeated())
 			{
-				Queued = FQueuedStrike{Time, ESwipeDirection::None, EStrokeShape::Line, Time};
+				Queued = FQueuedStrike{Time, FDrawing{}, Time};
 			}
 		}
 
@@ -166,13 +150,38 @@ namespace Deathless
 		bool IsDefeated() const { return Health <= 0.0; }
 
 	private:
+		FAttemptFeedback Answer(const FDrawing& Drawing, double Onset, double Recognized)
+		{
+			AdvanceTo(Recognized);
+			ESwipeDirection Direction = Drawing.Direction;
+			const ESwipeDirection Alternate = Drawing.Alternate;
+			if (Alternate != ESwipeDirection::None && !Resolver.Accepts(Direction) && Resolver.Accepts(Alternate))
+			{
+				Direction = Alternate;
+			}
+			if (IsDefeated())
+			{
+				return {};
+			}
+			if (Strike && !bStrikeLanded && Resolver.HasThreat(Onset)
+				&& Onset <= Strike->StartTime + StrikeTiming(Strike->Kind, Strike->Drawing).CancelUntil)
+			{
+				StopStrike(Recognized);
+			}
+			const FAttemptFeedback Feedback = Resolver.Respond(Direction, Onset, Recognized);
+			if (Feedback.Verdict == EAttemptVerdict::NoAttack)
+			{
+				Queued = FQueuedStrike{Recognized, Drawing, Onset};
+			}
+			return Feedback;
+		}
+
 		static constexpr double Never = std::numeric_limits<double>::infinity();
 
 		struct FQueuedStrike
 		{
 			double Time;
-			ESwipeDirection Direction;
-			EStrokeShape Shape;
+			FDrawing Drawing;
 			double Onset;
 		};
 
@@ -206,7 +215,7 @@ namespace Deathless
 				}
 				if (NextStrikeContact() <= Step)
 				{
-					const FStrikeTiming Timing = StrikeTiming(Strike->Kind, Strike->Shape);
+					const FStrikeTiming Timing = StrikeTiming(Strike->Kind, Strike->Drawing);
 					Emit(ECombatEvent::StrikeLanded, Strike->ContactTime).Strike = *Strike;
 					bStrikeLanded = Strike->Hit >= Timing.Hits;
 					if (!bStrikeLanded)
@@ -249,11 +258,11 @@ namespace Deathless
 		{
 			FStrike Next;
 			Next.Kind = TakeOpening(Time);
-			Next.Direction = Queued->Direction;
-			Next.Shape = Queued->Shape;
+			Next.Drawing = Queued->Drawing;
+			Next.Direction = Next.Drawing.Direction;
 			Next.Chain = Chain > 0 && Time <= StrikeFreeAt + Config.ChainSeconds + TimeTolerance ? Chain + 1 : 1;
 			Next.StartTime = Time;
-			const FStrikeTiming Timing = StrikeTiming(Next.Kind, Next.Shape);
+			const FStrikeTiming Timing = StrikeTiming(Next.Kind, Next.Drawing);
 			Next.ContactTime = Time + Timing.Contact;
 
 			Queued.reset();
@@ -262,8 +271,8 @@ namespace Deathless
 			Chain = Next.Chain;
 			StrikeFreeAt = Time + Timing.FreeFrom;
 			Resolver.SetBusy(Time, StrikeFreeAt, EBusyReason::Attacking);
-			const bool bWhirl = Next.Shape == EStrokeShape::Circle && Time >= WhirlReadyAt;
-			const bool bCovers = bWhirl || Next.Shape == EStrokeShape::Caret;
+			const bool bWhirl = Next.Drawing.HasSpin() && Time >= WhirlReadyAt;
+			const bool bCovers = bWhirl || Next.Drawing.Shape == EStrokeShape::Caret;
 			Resolver.SetCover(Time, bCovers ? StrikeFreeAt : Time - 1.0, bWhirl);
 			if (bWhirl) { WhirlReadyAt = Time + Config.WhirlRest; }
 			Emit(ECombatEvent::StrikeStarted, Time).Strike = Next;

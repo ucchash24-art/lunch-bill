@@ -2,7 +2,7 @@
 
 ```text
 QUESTION:   Is reading an attack and drawing the right answer at the right moment fun on a Pixel 8?
-CORE VERB:  Draw a line to deflect, then draw a shape to counter.
+CORE VERB:  Draw a line to deflect, then draw anything to counter.
 THROWAWAY:  The page, drawing and sound, yes. The rules are the real ones, compiled from
             Source/Deathless/Public/Logic. This is not the Android game, and does not replace it.
 KEEP IF:    You deflect on purpose within 30 s, and start another fight without being asked.
@@ -11,7 +11,7 @@ KILL IF:    A clean deflect still feels flat after retuning.
 RESULT:     Round 1, December 2026: retune. The player found the controls hard to understand,
             single swipes unreliable, and wanted more varied attacks and animation, characters
             with personality and a better setting. Slow swipes had been read as a guard.
-            Round 2: controls, attacks, art and practice rebuilt. Waiting for a playtest.
+            Round 2: any drawing is performed as drawn; attacks, art and practice rebuilt. Waiting for a playtest.
 ```
 
 | File | Holds |

@@ -18,24 +18,24 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), fail = m => { console.lo
   // This machine draws in software, so the picture is made small; the rules and the input are untouched.
   await page.evaluate(() => duelTest.quality(.3));
   const T = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  const cx = viewport.width * .7, cy = viewport.height * .6, m = Math.min(viewport.width, viewport.height), r = m * .16;
-  const SH = [, [[-1, 0], [1, 0]], [[-1, -1], [0, 1], [1, -1]], [[-1, 1], [0, -1], [1, 1]], Array.from({ length: 17 }, (_, i) => [Math.sin(i * .4), -Math.cos(i * .4)]), [[-1, -1], [1, -1], [-1, 1], [1, 1]]], KEY = [, 'ArrowRight', '1', '2', '4', '3'];
+  const cx = viewport.width * .7, cy = viewport.height * .5, m = Math.min(viewport.width, viewport.height), r = m * .16;
+  const SH = [, [[-1, 0], [1, 0]], [[-1, -1], [0, 1], [1, -1]], [[-1, 1], [0, -1], [1, 1]], Array.from({ length: 17 }, (_, i) => [Math.sin(i * .4), -Math.cos(i * .4)]), [[-1, -1], [1, -1], [-1, 1], [1, 1]], [[-2, 1.6], [2, -1.6]], Array.from({ length: 6 }, (_, i) => [2.6 * Math.sin(i * 2.5133), -2.6 * Math.cos(i * 2.5133)]), [[-2.4, 0], [-1, -2], [.4, 2], [1.4, -2], [2.4, 1.4], [-2, 1], [2, -1]], Array.from({ length: 33 }, (_, i) => [(.6 + i * .06) * Math.sin(i * .4), -(.6 + i * .06) * Math.cos(i * .4)])], KEY = [, 'ArrowRight', '1', '2', '4', '3', '1', '3', '3', '4'];
   const flick = async d => { if (!touch) return page.keyboard.press(K[d]); await T('touchStart', cx, cy); await T('touchMove', cx + D[d][0] * r * .5, cy + D[d][1] * r * .5); await T('touchMove', cx + D[d][0] * r, cy + D[d][1] * r); await T('touchEnd'); };
   // Drawn by a slightly shaky hand.
   const draw = async k => { if (!touch) return page.keyboard.press(KEY[k]); const p = SH[k], n = p.length > 9 ? 1 : 5, j = () => (Math.random() - .5) * m * .012; await T('touchStart', cx + p[0][0] * r, cy + p[0][1] * r); for (let i = 1; i < p.length; i++) for (let q = 1; q <= n; q++) await T('touchMove', cx + (p[i - 1][0] + (p[i][0] - p[i - 1][0]) * q / n) * r + j(), cy + (p[i - 1][1] + (p[i][1] - p[i - 1][1]) * q / n) * r + j()); await T('touchEnd'); };
   const done = new Set(), seen = new Set(), snap = async (k, n) => { if (!seen.has(k)) { seen.add(k); await shot(n || k); } };
   const until = Date.now() + 140000; let s = await state(), opened = -9, turn = 0;
   if (!s.practice) fail('first fight should start with practice');
-  if (mode === 'lose') await press('#skip'); else for (let i = 0; i < 5; i++) { for (let k = 0; k < 4 && s.step === i && s.practice; k++) { await draw([1, 2, 3, 5, 4][i]); await wait(400); s = await state(); if (!s.stepDone && s.step === i) await wait(500); else break; } await snap('practice-' + i); const t = Date.now(); while (s.practice && s.step === i && Date.now() - t < 4000) { await wait(60); s = await state(); } if (s.practice && s.step === i) { fail('practice stuck at ' + i); break; } }
+  if (mode === 'lose') await press('#skip'); else for (let i = 0; i < 5; i++) { for (let k = 0; k < 4 && s.step === i && s.practice; k++) { await draw([1, 6, 5, 4, 7][i]); await wait(400); s = await state(); if (!s.stepDone && s.step === i) await wait(500); else break; } await snap('practice-' + i); const t = Date.now(); while (s.practice && s.step === i && Date.now() - t < 4000) { await wait(60); s = await state(); } if (s.practice && s.step === i) { fail('practice stuck at ' + i); break; } }
   await wait(200); s = await state(); if (s.practice) fail('practice did not lead to the fight'); if (await page.evaluate(() => { duelTest.quality(.3); return !document.getElementById('skip').hidden; })) fail('skip button still there');
   const lead = touch ? .06 : .04;
   while (!s.ended && Date.now() < until) {
     s = await state();
     if (mode !== 'lose') {
       const p = s.plans.find(p => !done.has(p.id) && p.at > s.wall - .02);
-      if (s.foe === 'broken' && s.now - opened > 2) { await wait(300); await snap('broken-' + s.phase); await draw([2, 5, 4][s.phase - 1]); opened = s.now; await wait(260); await snap('finish-' + s.phase); await wait(700); await snap('after-' + s.phase); continue; }
+      if (s.foe === 'broken' && s.now - opened > 2) { await wait(300); await snap('broken-' + s.phase); await draw([7, 8, 9][s.phase - 1]); opened = s.now; await wait(260); await snap('finish-' + s.phase); await wait(900); await snap('after-' + s.phase); continue; }
       if (p && p.sigil) { if (s.wall > p.start + 1) { done.add(p.id); await snap('seal-' + p.sigil); await draw(p.sigil); await snap('sealed-' + p.sigil); } }
-      else if (p && (p.at - s.wall) / s.rate < lead + .02 && p.at - s.wall < lead + .02) { done.add(p.id); await flick(ANS[p.f]); if (p.i === p.n - 1) { await wait(90); await draw([2, 5, 1, 3, 4][turn++ % 5]); await snap('technique-' + (turn - 1) % 5); } else await snap('answer-' + p.f); }
+      else if (p && (p.at - s.wall) / s.rate < lead + .02 && p.at - s.wall < lead + .02) { done.add(p.id); await flick(ANS[p.f]); if (p.i === p.n - 1) { await wait(90); await draw([2, 7, 1, 8, 9][turn++ % 5]); await snap('technique-' + (turn - 1) % 5); } else await snap('answer-' + p.f); }
       else if (p && p.at - s.wall > .2 && p.at - s.wall < .33) await snap('windup-' + p.f + (p.feint ? '-feint' : ''));
       await wait(p && p.at - s.wall < .3 ? 2 : 12);
     } else { const p = s.plans.find(p => p.at > s.wall); if (p && p.at - s.wall < .06) await snap('hit-' + p.f); if (s.now > 2) await snap('early'); await wait(20); }

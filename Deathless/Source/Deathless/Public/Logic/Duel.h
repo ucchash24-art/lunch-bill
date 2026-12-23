@@ -48,7 +48,7 @@ namespace Deathless
 		double EnemyHealth = 150.0;  // phase 1; each later phase adds EnemyPerPhase
 		double EnemyPosture = 200.0;
 		double EnemyPerPhase = 50.0;
-		double BrokenSeconds = 3.2;  // long enough to draw a finisher
+		double BrokenSeconds = 4.5;  // long enough to draw a finisher
 		double SealBacklash = 25.0;  // extra posture when his own seal is broken
 		double HealOnPhase = 50.0;
 		int Phases = 3;
@@ -67,10 +67,10 @@ namespace Deathless
 			AdvanceTo(Recognized);
 			return bOver ? FAttemptFeedback{} : Player.Flick(Direction, Onset, Recognized, Alternate);
 		}
-		FAttemptFeedback Draw(EStrokeShape Shape, ESwipeDirection Direction, ESwipeDirection Alternate, double Onset, double Recognized)
+		FAttemptFeedback Draw(const FDrawing& Drawing, double Onset, double Recognized)
 		{
 			AdvanceTo(Recognized);
-			return bOver ? FAttemptFeedback{} : Player.Draw(Shape, Direction, Alternate, Onset, Recognized);
+			return bOver ? FAttemptFeedback{} : Player.Draw(Drawing, Onset, Recognized);
 		}
 		void Tap(double Time)
 		{
@@ -157,6 +157,12 @@ namespace Deathless
 				{
 					BrokenUntil = std::max(BrokenUntil, Event.Strike.ContactTime + 0.1);
 				}
+				if (Event.Strike.Kind == EStrikeKind::Counter || Event.Strike.Kind == EStrikeKind::Punish)
+				{
+					// He gives ground until the last cut has landed. An attack already begun is not changed.
+					const FStrikeTiming T = StrikeTiming(Event.Strike.Kind, Event.Strike.Drawing);
+					NextPatternAt = std::max(NextPatternAt, Event.Time + T.Contact + T.HitGap * (T.Hits - 1) + 0.25);
+				}
 				break;
 			case ECombatEvent::StrikeLanded:
 				ResolveStrike(Event);
@@ -173,7 +179,7 @@ namespace Deathless
 		void ResolveStrike(const FCombatEvent& Event)
 		{
 			const EEnemyStance Stance = StanceAt(Event.Time);
-			const FStrikeEffect Effect = ComputeStrikeEffect(Event.Strike.Kind, Stance, Event.Strike.Shape);
+			const FStrikeEffect Effect = ComputeStrikeEffect(Event.Strike.Kind, Stance, Event.Strike.Drawing);
 			FDuelEvent& Out = Emit(EDuelEvent::StrikeResolved, Event.Time);
 			Out.Player = Event;
 			Out.Strike = Effect;

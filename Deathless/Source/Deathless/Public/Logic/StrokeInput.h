@@ -1,8 +1,9 @@
 #pragma once
 
-// Engine-free. The player fights by drawing. A line is a cut; other shapes are techniques.
+// Engine-free. The player fights by drawing, and any drawing works: every straight part of it
+// becomes a cut at that angle and every loop a spin. Bigger and richer drawings are stronger.
 // When an attack is close, a line counts as soon as it has a direction, because timing
-// matters. Otherwise the whole shape is read when the finger lifts.
+// matters. Otherwise the whole drawing is read when the finger lifts.
 // Distances: 1.0 = the short side of the screen, Y up. Times: seconds, one clock.
 
 #include "Logic/GestureRecognizer.h"
@@ -33,6 +34,31 @@ namespace Deathless
 		ESwipeDirection Alternate = ESwipeDirection::None; // a diagonal line means either
 	};
 
+	enum class EDrawnMove { Cut, Spin };
+
+	struct FDrawnMove
+	{
+		EDrawnMove Kind = EDrawnMove::Cut;
+		double Angle = 0.0; // cuts: radians, 0 is right and up is positive. Spins: +1 or -1
+		double Reach = 1.0; // its share of the drawing's size
+	};
+
+	// What a drawing asks the character to do.
+	struct FDrawing
+	{
+		static constexpr int MaxMoves = 8;
+		EStrokeShape Shape = EStrokeShape::Line; // the nearest named shape, for seals and defence
+		ESwipeDirection Direction = ESwipeDirection::None;
+		ESwipeDirection Alternate = ESwipeDirection::None;
+		std::array<FDrawnMove, MaxMoves> Moves{};
+		int Count = 1;
+		double Size = 0.0;
+		double Power = 0.0; // 0 to 1
+		int Tier = 1;       // 1 to 5
+
+		bool HasSpin() const { return std::any_of(Moves.begin(), Moves.begin() + Count, [](const FDrawnMove& M) { return M.Kind == EDrawnMove::Spin; }); }
+	};
+
 	struct FStrokeEvent
 	{
 		EStrokeEventKind Kind = EStrokeEventKind::Tap;
@@ -41,6 +67,7 @@ namespace Deathless
 		ESwipeDirection Alternate = ESwipeDirection::None;
 		double OnsetTime = 0.0;
 		double RecognizedTime = 0.0;
+		FDrawing Drawing; // Stroke only
 	};
 
 	// The main direction, and a second one when the line is closer to a diagonal.
@@ -165,6 +192,133 @@ namespace Deathless
 		return {Bend < 0.0 ? EStrokeShape::Vee : EStrokeShape::Caret};
 	}
 
+	// Reads any path. Nothing is refused: at worst it is a single cut.
+	inline FDrawing ReadDrawing(const std::vector<FStrokePoint>& Path)
+	{
+		using namespace StrokeMath;
+		FDrawing Out;
+		double Length = 0.0;
+		for (size_t I = 1; I < Path.size(); ++I) { Length += Distance(Path[I - 1], Path[I]); }
+		if (Length < 1e-6)
+		{
+			return Out;
+		}
+		double MinX = Path[0].X, MaxX = MinX, MinY = Path[0].Y, MaxY = MinY;
+		for (const FStrokePoint& Q : Path)
+		{
+			MinX = std::min(MinX, Q.X); MaxX = std::max(MaxX, Q.X);
+			MinY = std::min(MinY, Q.Y); MaxY = std::max(MaxY, Q.Y);
+		}
+		const FStrokeReading Reading = ClassifyStroke(Path);
+		Out.Shape = Reading.Shape;
+		Out.Direction = Reading.Direction;
+		Out.Alternate = Reading.Alternate;
+		Out.Size = std::hypot(MaxX - MinX, MaxY - MinY);
+
+		std::vector<FDrawnMove> Moves;
+		const auto AddCut = [&](const FStrokePoint& A, const FStrokePoint& B)
+		{
+			Moves.push_back({EDrawnMove::Cut, std::atan2(B.Y - A.Y, B.X - A.X), Distance(A, B) / Out.Size});
+		};
+		if (Reading.Shape == EStrokeShape::Line)
+		{
+			AddCut(Path.front(), Path.back());
+		}
+		else
+		{
+			const std::vector<FStrokePoint> P = Resample(Path, Length, std::clamp(int(24.0 * Length / Out.Size), 33, 240));
+			std::vector<size_t> At{0};
+			Corners(P, 0, P.size() - 1, std::min(0.05 * Out.Size, 0.04), At);
+			At.push_back(P.size() - 1);
+
+			// A corner turns all at once; a curve does it gradually, however tight it is.
+			const auto IsCorner = [&P](size_t K)
+			{
+				double Most = 0.0;
+				for (size_t I = K - std::min(K, size_t(1)); I <= K + 1; ++I)
+				{
+					if (I >= 2 && I + 2 < P.size()) { Most = std::max(Most, std::abs(Turn(P[I - 2], P[I], P[I + 2]))); }
+				}
+				return Most > 1.25;
+			};
+			// Bends that keep curving the same way belong together. Far enough round, they are a spin.
+			size_t From = 0;
+			double Turned = 0.0;
+			for (size_t I = 1; I < At.size(); ++I)
+			{
+				const bool bLast = I + 1 == At.size();
+				const double T = bLast ? 0.0 : Turn(P[At[I - 1]], P[At[I]], P[At[I + 1]]);
+				const bool bSmooth = !bLast && !IsCorner(At[I]);
+				if (bSmooth && T * Turned >= 0.0) { Turned += T; continue; }
+				if (std::abs(Turned) >= 3.5)
+				{
+					const int Spins = std::max(1, int((std::abs(Turned) + 2.0) / 6.2832));
+					for (int K = 0; K < Spins; ++K) { Moves.push_back({EDrawnMove::Spin, Turned > 0.0 ? 1.0 : -1.0, 1.0}); }
+				}
+				else
+				{
+					AddCut(P[At[From]], P[At[I]]);
+				}
+				From = I;
+				Turned = bSmooth ? T : 0.0;
+			}
+			// A wobble is not a second cut, and neither is a tiny hook.
+			for (size_t I = 1; I < Moves.size();)
+			{
+				FDrawnMove& A = Moves[I - 1];
+				const FDrawnMove& B = Moves[I];
+				if (A.Kind == EDrawnMove::Cut && B.Kind == EDrawnMove::Cut && std::cos(A.Angle - B.Angle) > 0.88)
+				{
+					const double X = A.Reach * std::cos(A.Angle) + B.Reach * std::cos(B.Angle), Y = A.Reach * std::sin(A.Angle) + B.Reach * std::sin(B.Angle);
+					A.Angle = std::atan2(Y, X);
+					A.Reach = std::hypot(X, Y);
+					Moves.erase(Moves.begin() + long(I));
+				}
+				else { ++I; }
+			}
+			while (Moves.size() > 1)
+			{
+				const auto Least = std::min_element(Moves.begin(), Moves.end(), [](const FDrawnMove& A, const FDrawnMove& B) { return A.Reach < B.Reach; });
+				if (Least->Reach >= 0.15 && int(Moves.size()) <= FDrawing::MaxMoves) { break; }
+				Moves.erase(Least);
+			}
+		}
+		Out.Count = int(Moves.size());
+		std::copy(Moves.begin(), Moves.end(), Out.Moves.begin());
+
+		double Richness = -1.0;
+		for (const FDrawnMove& M : Moves) { Richness += M.Kind == EDrawnMove::Spin ? 2.0 : 1.0; }
+		Out.Power = 0.5 * std::clamp((Out.Size - 0.12) / 0.75, 0.0, 1.0) + 0.5 * std::clamp(Richness / 5.0, 0.0, 1.0);
+		Out.Tier = std::min(5, 1 + int(Out.Power * 5.0));
+		return Out;
+	}
+
+	// A plain cut in one direction, for keys, taps and quick lines.
+	inline FDrawing PlainCut(ESwipeDirection Direction)
+	{
+		FDrawing D;
+		D.Direction = Direction;
+		D.Moves[0].Angle = Direction == ESwipeDirection::Up ? 1.5708 : Direction == ESwipeDirection::Down ? -1.5708 : Direction == ESwipeDirection::Left ? 3.1416 : 0.0;
+		return D;
+	}
+
+	// A tidy drawing of a named shape, for keyboards and gamepads.
+	inline FDrawing TidyDrawing(EStrokeShape Shape, double Size = 0.35)
+	{
+		std::vector<std::pair<double, double>> C;
+		switch (Shape)
+		{
+		case EStrokeShape::Vee:    C = {{0, 1}, {0.5, 0}, {1, 1}}; break;
+		case EStrokeShape::Caret:  C = {{0, 0}, {0.5, 1}, {1, 0}}; break;
+		case EStrokeShape::Zigzag: C = {{0, 1}, {1, 1}, {0, 0}, {1, 0}}; break;
+		case EStrokeShape::Circle: for (int I = 0; I <= 24; ++I) { C.push_back({0.5 * std::sin(I * 0.2618), 0.5 * std::cos(I * 0.2618)}); } break;
+		default:                   return PlainCut(ESwipeDirection::Right);
+		}
+		std::vector<FStrokePoint> Path;
+		for (const auto& [X, Y] : C) { Path.push_back({0.0, X * Size, Y * Size}); }
+		return ReadDrawing(Path);
+	}
+
 	struct FStrokeConfig
 	{
 		double CutDistance = 0.05;  // a defensive line counts after this
@@ -257,12 +411,12 @@ namespace Deathless
 			for (size_t I = 1; I < F.Path.size(); ++I) { Length += StrokeMath::Distance(F.Path[I - 1], F.Path[I]); }
 			if (F.bMoving && !F.bCut && Length >= Config.CutDistance)
 			{
-				const FStrokeReading R = ClassifyStroke(F.Path);
-				Events.push_back({EStrokeEventKind::Stroke, R.Shape, R.Direction, R.Alternate, F.Path.front().Time, Time});
+				const FDrawing D = ReadDrawing(F.Path);
+				Events.push_back({EStrokeEventKind::Stroke, D.Shape, D.Direction, D.Alternate, F.Path.front().Time, Time, D});
 			}
 			else if (!F.bEverMoved && !F.bHolding)
 			{
-				Events.push_back({EStrokeEventKind::Tap, {}, {}, {}, F.PressTime, Time});
+				Events.push_back({EStrokeEventKind::Tap, {}, {}, {}, F.PressTime, Time, {}});
 			}
 			if (F.bHolding) { EndHold(Time, Events); }
 			return Events;
@@ -278,7 +432,7 @@ namespace Deathless
 					F.bHolding = true;
 					if (++Holding == 1)
 					{
-						Events.push_back({EStrokeEventKind::HoldBegin, {}, {}, {}, F.HoldAt.Time, F.HoldAt.Time + Config.HoldSeconds});
+						Events.push_back({EStrokeEventKind::HoldBegin, {}, {}, {}, F.HoldAt.Time, F.HoldAt.Time + Config.HoldSeconds, {}});
 					}
 				}
 			}
@@ -314,7 +468,7 @@ namespace Deathless
 
 		void EndHold(double Time, FEvents& Events)
 		{
-			if (--Holding == 0) { Events.push_back({EStrokeEventKind::HoldEnd, {}, {}, {}, Time, Time}); }
+			if (--Holding == 0) { Events.push_back({EStrokeEventKind::HoldEnd, {}, {}, {}, Time, Time, {}}); }
 		}
 
 		// Pausing mid-drag forgets what came before, so the next stroke is read on its own.
@@ -350,7 +504,7 @@ namespace Deathless
 				return;
 			}
 			const auto [Main, Other] = SplitDirection(X, Y);
-			Events.push_back({EStrokeEventKind::Cut, EStrokeShape::Line, Main, Other, std::max(F.Path[From].Time, Point.Time - Config.MaxOnsetLead), Point.Time});
+			Events.push_back({EStrokeEventKind::Cut, EStrokeShape::Line, Main, Other, std::max(F.Path[From].Time, Point.Time - Config.MaxOnsetLead), Point.Time, {}});
 			F.bCut = true;
 			F.CutX = X / std::hypot(X, Y);
 			F.CutY = Y / std::hypot(X, Y);

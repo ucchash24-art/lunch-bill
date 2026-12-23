@@ -11,18 +11,20 @@ using namespace Deathless;
 
 namespace
 {
-	constexpr int Fields = 28;
+	constexpr int Fields = 56;
 	constexpr int MaxEvents = 128;
 	double Buffer[Fields * MaxEvents];
 	std::unique_ptr<FDuel> Duel;
 	FStrokeInput Strokes;
 	double LastTime = 0.0;
 	constexpr double QuickCutLead = 0.34; // a line this close to a blow defends at once
-	std::vector<std::array<double, 7>> Attempts; // direction, verdict, attack, error, busy, shape, from a cut
+	std::vector<std::array<double, 11>> Attempts; // direction, verdict, attack, error, busy, shape, from a cut, tier, parts, spins, size
 
-	void Note(ESwipeDirection Direction, const FAttemptFeedback& F, EStrokeShape Shape, bool bCut)
+	void Note(ESwipeDirection Direction, const FAttemptFeedback& F, EStrokeShape Shape, bool bCut, const FDrawing& D = {})
 	{
-		Attempts.push_back({double(Direction), double(F.Verdict), double(F.AttackId), F.TimingError, double(F.Busy), double(Shape), double(bCut)});
+		int Spins = 0;
+		for (int I = 0; I < D.Count; ++I) { Spins += D.Moves[size_t(I)].Kind == EDrawnMove::Spin; }
+		Attempts.push_back({double(Direction), double(F.Verdict), double(F.AttackId), F.TimingError, double(F.Busy), double(Shape), double(bCut), double(D.Tier), double(D.Count), double(Spins), D.Size});
 	}
 
 	void Send(const FStrokeInput::FEvents& Events)
@@ -37,7 +39,7 @@ namespace
 			case EStrokeEventKind::HoldBegin: Duel->BeginGuard(E.OnsetTime, Now); break;
 			case EStrokeEventKind::HoldEnd: Duel->EndGuard(Now); break;
 			case EStrokeEventKind::Cut: Note(E.Direction, Duel->Flick(E.Direction, E.OnsetTime, Now, E.Alternate), E.Shape, true); break;
-			case EStrokeEventKind::Stroke: Note(E.Direction, Duel->Draw(E.Shape, E.Direction, E.Alternate, E.OnsetTime, Now), E.Shape, false); break;
+			case EStrokeEventKind::Stroke: Note(E.Direction, Duel->Draw(E.Drawing, E.OnsetTime, Now), E.Shape, false, E.Drawing); break;
 			}
 		}
 	}
@@ -61,7 +63,7 @@ extern "C"
 	EMSCRIPTEN_KEEPALIVE void release(int Finger, double T) { Send(Strokes.Release(Finger, T)); }
 	EMSCRIPTEN_KEEPALIVE void cancelAll(double T) { Send(Strokes.CancelAll(T)); }
 	EMSCRIPTEN_KEEPALIVE void keyFlick(int Direction, double T) { Note(ESwipeDirection(Direction), Duel->Flick(ESwipeDirection(Direction), T, std::max(T, LastTime)), EStrokeShape::Line, true); }
-	EMSCRIPTEN_KEEPALIVE void keyShape(int Shape, double T) { Note(ESwipeDirection::None, Duel->Draw(EStrokeShape(Shape), {}, {}, T, std::max(T, LastTime)), EStrokeShape(Shape), false); }
+	EMSCRIPTEN_KEEPALIVE void keyShape(int Shape, double T) { const FDrawing D = TidyDrawing(EStrokeShape(Shape), 0.7); Note(ESwipeDirection::None, Duel->Draw(D, T, std::max(T, LastTime)), D.Shape, false, D); }
 	EMSCRIPTEN_KEEPALIVE void keyTap(double T) { Duel->Tap(std::max(T, LastTime)); }
 	EMSCRIPTEN_KEEPALIVE void keyGuard(int bDown, double T)
 	{
@@ -93,8 +95,17 @@ extern "C"
 				E.Player.Strike.StartTime, E.Player.Strike.ContactTime,
 				double(E.Hit.Id), double(E.Hit.Family), double(E.Hit.bFeint), double(E.Hit.FeintAs), E.Hit.StartTime, E.Hit.ContactTime,
 				double(E.Hit.Index), double(E.Hit.Count), E.Strike.Damage, double(E.Stance), double(E.Phase),
-				double(E.Hit.Sigil), double(E.Player.Strike.Shape), double(E.Player.Strike.Hit), 0.0};
-			std::copy(Row, Row + Fields, Buffer + Fields * Count++);
+				double(E.Hit.Sigil), double(E.Player.Strike.Drawing.Shape), double(E.Player.Strike.Hit), double(E.Player.Strike.Drawing.Tier),
+				E.Player.Strike.Drawing.Power, E.Player.Strike.Drawing.Size, double(E.Player.Strike.Drawing.Count)};
+			double* Out = Buffer + Fields * Count++;
+			std::copy(Row, Row + Fields, Out);
+			for (int I = 0; I < FDrawing::MaxMoves; ++I)
+			{
+				const FDrawnMove& M = E.Player.Strike.Drawing.Moves[size_t(I)];
+				Out[31 + I * 3] = double(M.Kind);
+				Out[32 + I * 3] = M.Angle;
+				Out[33 + I * 3] = M.Reach;
+			}
 		}
 		LastTime = std::max(LastTime, Now);
 		return Count;
