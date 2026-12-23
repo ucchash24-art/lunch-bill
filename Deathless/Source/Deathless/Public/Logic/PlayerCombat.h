@@ -119,6 +119,16 @@ namespace Deathless
 			return Result;
 		}
 
+		void Heal(double Time, double Amount)
+		{
+			AdvanceTo(Time);
+			if (!IsDefeated())
+			{
+				Health = std::min(Config.MaxHealth, Health + Amount);
+				UpdateRecovery(Time);
+			}
+		}
+
 		double GetHealth() const { return Health; }
 		const FPosture& GetPosture() const { return Posture; }
 		bool IsDefeated() const { return Health <= 0.0; }

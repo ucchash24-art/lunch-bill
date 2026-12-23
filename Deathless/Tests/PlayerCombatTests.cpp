@@ -257,6 +257,25 @@ TEST(BeingHitWhileBrokenDoesNotCutTheBreakShort)
 	EXPECT(D.size() == 3 && D[2].Defense.Busy == EBusyReason::PostureBroken);
 }
 
+TEST(HealingStopsAtFullHealthAndCannotRevive)
+{
+	FPlayerCombat P;
+	P.AddAttack(Overhead(1, 1.0));
+	P.Advance(2.0);
+	const double Hurt = P.GetHealth();
+	P.Heal(2.0, 5.0);
+	EXPECT(Hurt < 95.0 && Near(P.GetHealth(), Hurt + 5.0));
+	P.Heal(2.1, 500.0);
+	EXPECT(Near(P.GetHealth(), 100.0));
+
+	FIncomingAttack Fatal = Overhead(2, 3.0);
+	Fatal.Damage = 500.0;
+	P.AddAttack(Fatal);
+	P.Advance(4.0);
+	P.Heal(4.0, 50.0);
+	EXPECT(P.IsDefeated());
+}
+
 TEST(DefeatHappensOnceAndEndsInput)
 {
 	FPlayerCombat P;

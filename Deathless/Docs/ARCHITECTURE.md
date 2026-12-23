@@ -42,6 +42,9 @@ Rules that keep it that way:
 | `Public/Logic/Posture.h` | Posture build-up, recovery and break |
 | `Public/Logic/Exchange.h` | What each result costs both fighters |
 | `Public/Logic/Strike.h` | How long each strike takes and what it does to the enemy |
+| `Public/Logic/EnemyDirector.h` | The five attacks, the Ronin's 15 patterns, and how he picks the next one |
+| `Public/Logic/Duel.h` | A whole fight: three phases, enemy posture, openings, interrupts and deathblows |
+| `Prototypes/WebDuel` | Throwaway browser version of the fight, running these same rules, for feel tests on a phone |
 | `Public/Logic/PlayerCombat.h` | The player's combat state. Unreal feeds it inputs and gets back an ordered list of events |
 | `Input/DeathlessInputComponent` | All devices to one `FDeathlessIntentEvent` stream |
 | `Game/DeathlessPlayerController` | Owns the input component; prints intents on screen during M0 |
