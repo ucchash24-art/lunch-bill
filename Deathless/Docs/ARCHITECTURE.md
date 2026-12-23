@@ -15,11 +15,32 @@ devices → Input component → intent → Combat component → Logic (timing, c
                                             └→ combat event → animation, impact, audio, camera, UI
 ```
 
+## Two platforms, one game
+
+Windows is the visual reference. Android ships the same game, never a cut-down version.
+
+| Shared, with no platform checks | Different by platform |
+|---|---|
+| Everything in `Public/Logic`, combat, enemy AI, director, combos | How gestures are read (`Input/`) and on-screen prompts |
+| Attack, timing, variation and difficulty data | Input latency offset, set per device |
+| Animation choice, contact times, progression, saves | Graphics presets, texture sizes, model detail, effect density |
+
+Rules that keep it that way:
+
+- Gameplay code never asks which platform it is on. A difference must be a setting or data.
+- Rendering features may vary; outlines, tones, silhouettes and telegraphs may not disappear.
+- No look depends on Lumen, Nanite or Virtual Shadow Maps. Treat them as PC extras until a Pixel 8 test shows otherwise.
+
 ## What exists
 
 | File (`Source/Deathless`) | Does |
 |---|---|
 | `Public/Logic/GestureRecognizer.h` | Pointer and stick motion to tap, hold and swipe |
+| `Public/Logic/TouchGestures.h` | Several fingers to the same gestures, with one shared guard |
+| `Public/Logic/DeflectTiming.h` | Grades an input as perfect, good, early or late |
+| `Public/Logic/DefenseResolver.h` | Ends each incoming attack as deflected, guarded or hit, with the reason |
+| `Public/Logic/Posture.h` | Posture build-up, recovery and break |
+| `Public/Logic/Exchange.h` | What each result costs both fighters |
 | `Input/DeathlessInputComponent` | All devices to one `FDeathlessIntentEvent` stream |
 | `Game/DeathlessPlayerController` | Owns the input component; prints intents on screen during M0 |
 | `Game/DeathlessGameMode` | Default classes |
@@ -32,7 +53,38 @@ devices → Input component → intent → Combat component → Logic (timing, c
 | Attack | J | Left click | X or RB |
 | Guard | K | Right button, or hold left | LB |
 
+### Touch layout
+
+Landscape, two thumbs, no virtual joystick. It mirrors for left-handed players.
+
+| Where | Action | Intent |
+|---|---|---|
+| Guard side (outer 35% of the screen) | Touch | Guard at once, until lifted |
+| Rest of the screen | Tap | Attack |
+| Rest of the screen | Hold | Guard, after 180 ms |
+| Anywhere | Flick | Up, down, left, right |
+
 Input Actions are created in code for now, so the project starts without any binary asset. M1 replaces them with `IA_`/`IMC_` assets, which the rebinding menu needs.
+
+## Defence rules (built)
+
+- **Input is judged on when the hand moved**, and the result lands when the blades meet, or at the press if that is later.
+- **Pressing too early** locks deflection for 250 ms, and each press during it restarts the lock. Only the first try at an attack can be perfect, so mashing gets hit and steady tapping earns no counter.
+- **A wrong direction** is a hit, even while guarding. It does not affect the next attack.
+- **Guard** must be up at contact. It stops damage but takes full posture pressure. Some attacks cannot be guarded.
+- **Every mistake is named**: early, late (with milliseconds), wrong direction, unguardable, or no answer.
+- **Posture** starts recovering after 1 s, slower when wounded, faster when guarding. A deflect can never break your own posture.
+
+Starting balance from simulated fights, one plain attack every 1.2 s:
+
+| Player only does | Enemy posture breaks on attack | Player posture breaks on attack | Health lost in 40 attacks |
+|---|---|---|---|
+| Perfect deflects | 4 | never | 0 |
+| Good deflects | 13 | never | 0 |
+| Guard | never | 6 | 0 |
+| Nothing | never | 13 | 800 |
+
+These are starting numbers to argue with, not a verdict on how it feels.
 
 ## Planned systems
 
@@ -82,6 +134,7 @@ The director plans an *exchange*, not single attacks. It moves between **pressur
 | A-6 | The director commits to an attack at wind-up and never revises it | It may learn habits between attacks. It may not react to an input it has already seen |
 | A-7 | The combat clock decides whether a blade connects; weapon collision only places the contact effects | A physics sweep can miss at low frame rates. Tests check that the blades visibly meet at the decided moment |
 
-## Open question for M1
+## Open questions for M1
 
-**When does a late deflection count?** The brief's good window is ±160 ms. Input 160 ms *after* contact means the hit has already landed, so either every hit reaction waits 160 ms or the window cannot be symmetric. Proposed start: 160 ms early and 75 ms late, with the first 75 ms of an unblocked hit covered by contact hit-stop. To be decided by feel in M1.
+- **Late deflections.** The brief's ±160 ms cannot be symmetric, because a late input arrives after the blade lands. Now built as 160 ms early and 75 ms late, with perfect at 75 ms early and 50 ms late. Contact hit-stop has to cover the gap; `IsHitPending` reports it. Only playing can confirm this.
+- **Flicking out of a guard.** If the blade lands between the start of a flick and its recognition (usually tens of milliseconds), a player who was guarding gets a guard, not a deflect. The alternative delays every guard impact by 75 ms.

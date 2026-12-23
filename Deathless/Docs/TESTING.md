@@ -4,10 +4,10 @@
 
 | Layer | Answers | Runs on | Status |
 |---|---|---|---|
-| Logic tests (`Tests/`) | Are the rules right at every frame rate? | Any machine | 9 gesture tests passing with GCC 13 and Clang 18 on Linux |
+| Logic tests (`Tests/`) | Are the rules right at every frame rate? | Any machine | 63 tests in 6 suites passing with GCC 13 and Clang 18 on Linux; memory checks clean with GCC |
 | Unreal automation (`Private/Tests`) | Does it compile, load and connect? | UE 5.9 | 2 written, **never run** |
 | Simulated fights | Does variation repeat or break? | Any machine | From M2 |
-| People playing | Is it fun, fair and readable? | Windows PC | From M1 |
+| People playing | Is it fun, fair and readable? | Windows PC and Pixel 8 | From M1 |
 
 ## Standing rules
 
@@ -23,6 +23,8 @@
 4. Hold left mouse and flick four ways. Expect one line per flick, no extra attack. If flicks trigger too easily or rarely, change `PointerScale`; its default is a guess.
 5. Hold a direction key. It should print once, not repeat.
 6. Hold left mouse still, then flick without letting go. Expect guard, direction, then guard end on release.
+7. On the Pixel 8, try every row of the [touch layout](ARCHITECTURE.md#touch-layout). Then guard with one thumb and flick with the other. Expect one line per action, and no extra mouse-style events.
+8. While guarding on the phone, press Home and come back. Guard must have ended.
 
 ## Playtest questions, from M1
 
@@ -70,6 +72,7 @@ Kept separate from gameplay quality: passing one says nothing about the other. A
 |---|---|
 | Minimum PC | 60 FPS, slowest 1% of frames within 20 ms |
 | Target PC | 120 FPS, slowest 1% of frames within 10 ms |
+| Pixel 8 | 60 FPS proposed, to be confirmed on the device; also measured after 30 minutes of heat |
 | Input to screen | Measured with high-speed video at both frame rates |
 | Impact sync | Blade contact, spark and sound within one frame at 60 FPS |
 | Blade contact | Blades visibly meet for every variant at 30, 60 and 120 FPS |
@@ -77,7 +80,7 @@ Kept separate from gameplay quality: passing one says nothing about the other. A
 | Shaders and loading | No visible hitch in the first fight after a clean install |
 | Graphics presets | All four keep the outlines, tones and telegraphs readable |
 
-Both PCs still have to be chosen; see R-11 in [Risks](RISKS.md).
+Both PCs still have to be chosen, while the phone is fixed as a Pixel 8; see R-11 in [Risks](RISKS.md).
 
 ## Final quality gate
 

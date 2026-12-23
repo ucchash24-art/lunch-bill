@@ -2,17 +2,19 @@
 
 A milestone closes when its *done when* has been demonstrated in the running game. Written code does not close it. There are no dates, because progress depends on when an Unreal machine and the art production become available.
 
+Order of work: core combat, then the high-fidelity PC version, with touch designed throughout. Android is optimised after PC quality is proven, but it runs on a Pixel 8 from M1, because touch feel and phone latency are too risky to discover late.
+
 | | Milestone | Done when |
 |---|---|---|
 | **M0** | Foundation | `verify.ps1` passes, and all controls in [Architecture](ARCHITECTURE.md) print the right intent in the running project |
-| **M1** | Core combat, grey boxes | A player can win and lose a fight against one enemy using deflect, guard, evade and counter, and can say why each hit landed. Analytics records every fight |
+| **M1** | Core combat, grey boxes | A player can win and lose a fight against one enemy using deflect, guard, evade and counter, and can say why each hit landed. Analytics records every fight. The same build runs on a Pixel 8 and can be won with touch |
 | **M2** | Variation | The [variation simulation](TESTING.md#variation-from-m2) passes, the director's pacing varies between fights, and testers notice the variety unprompted |
-| **M3** | Combat feel | Someone who has not seen the game chooses to fight again. **Nothing after this starts until it passes** |
+| **M3** | Combat feel | Someone who has not seen the game chooses to fight again. **Nothing after this starts until it passes**, on PC and by touch |
 | **M4** | The Ronin | Three phases that play differently, deathblow, defeat, instant rematch, and [the first 30 seconds](#the-first-30-seconds) |
-| **M5** | Visual production | One finished arena with finished characters, judged against the agreed art direction in motion |
+| **M5** | Visual production | One finished arena with finished characters, judged against the agreed art direction in motion, on PC first, then recognisably the same on the Pixel 8 |
 | **M6** | Audio production | Layered deflection sound with no audible repeat in a full fight; music follows combat state |
 | **M7** | Game systems | Menus, training, rankings, rebinding, settings and saves survive a restart |
-| **M8** | QA and release | A packaged Windows build holds 60 FPS on the minimum PC and 120 FPS on the target PC, and the [final quality gate](TESTING.md#final-quality-gate) is signed off |
+| **M8** | QA and release | A packaged Windows build holds 60 FPS on the minimum PC and 120 FPS on the target PC, an Android build holds its agreed frame rate on a Pixel 8 through 30 minutes of play, and the [final quality gate](TESTING.md#final-quality-gate) is signed off |
 
 Art direction and finding an animator should start alongside M1, because both have long lead times. Final assets wait for M3 to pass.
 
@@ -43,6 +45,15 @@ A miss repeats that beat inside the fight with a slower wind-up. It never stops 
 - [ ] Automation tests pass in Unreal
 - [ ] Project launches
 - [ ] Keyboard, mouse and gamepad checked by hand
+
+## M1 progress
+
+- [x] Timing, deflection, guard, posture and exchange rules, tested without the engine
+- [x] Touch gesture rules, tested without the engine
+- [ ] Evade, counter, attack and combat state rules
+- [ ] Unreal combat component, fighters, enemy attacks and debug overlay
+- [ ] Playable on PC
+- [ ] Playable by touch on a Pixel 8
 
 ## First playable (M1)
 

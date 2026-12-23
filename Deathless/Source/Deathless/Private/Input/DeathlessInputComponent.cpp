@@ -10,6 +10,7 @@
 #include "InputActionValue.h"
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
+#include "Misc/CoreDelegates.h"
 
 namespace
 {
@@ -45,6 +46,8 @@ void UDeathlessInputComponent::InitializeInput(APlayerController& Controller, UE
 	{
 		return;
 	}
+
+	OwningController = &Controller;
 
 	// Built in code so the project runs before any .uasset exists. M1 replaces these with
 	// IA_/IMC_ assets, which the rebinding menu needs.
@@ -94,6 +97,10 @@ void UDeathlessInputComponent::InitializeInput(APlayerController& Controller, UE
 	// Completed delivers the return to centre, which re-arms the flick.
 	EnhancedInput.BindAction(Stick, ETriggerEvent::Completed, this, &UDeathlessInputComponent::OnStick);
 
+	EnhancedInput.BindTouch(IE_Pressed, this, &UDeathlessInputComponent::OnTouchPress);
+	EnhancedInput.BindTouch(IE_Repeat, this, &UDeathlessInputComponent::OnTouchMove);
+	EnhancedInput.BindTouch(IE_Released, this, &UDeathlessInputComponent::OnTouchRelease);
+
 	const ULocalPlayer* LocalPlayer = Controller.GetLocalPlayer();
 	UEnhancedInputLocalPlayerSubsystem* Subsystem =
 		LocalPlayer ? LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
@@ -106,13 +113,27 @@ void UDeathlessInputComponent::InitializeInput(APlayerController& Controller, UE
 	UE_LOG(LogDeathless, Log, TEXT("Combat input ready with %d actions."), Actions.Num());
 }
 
+void UDeathlessInputComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	FCoreDelegates::ApplicationWillDeactivateDelegate.AddUObject(this, &UDeathlessInputComponent::OnScreenLost);
+}
+
+void UDeathlessInputComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	FCoreDelegates::ApplicationWillDeactivateDelegate.RemoveAll(this);
+	Super::EndPlay(EndPlayReason);
+}
+
 void UDeathlessInputComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-	if (const auto Gesture = PointerRecognizer.Tick(FPlatformTime::Seconds()))
+	const double Now = FPlatformTime::Seconds();
+	if (const auto Gesture = PointerRecognizer.Tick(Now))
 	{
 		EmitGesture(*Gesture);
 	}
+	EmitGestures(TouchGestures.Tick(Now));
 }
 
 void UDeathlessInputComponent::OnAttack()
@@ -168,6 +189,49 @@ void UDeathlessInputComponent::OnStick(const FInputActionValue& Value)
 	if (const auto Gesture = StickRecognizer.Update(FPlatformTime::Seconds(), Stick.X, Stick.Y))
 	{
 		EmitGesture(*Gesture);
+	}
+}
+
+FVector2D UDeathlessInputComponent::ToViewportHeights(const FVector& Location) const
+{
+	int32 Width = 0;
+	int32 Height = 0;
+	OwningController->GetViewportSize(Width, Height);
+	return Height > 0 ? FVector2D(Location.X, -Location.Y) / Height : FVector2D::ZeroVector;
+}
+
+void UDeathlessInputComponent::OnTouchPress(ETouchIndex::Type Finger, FVector Location)
+{
+	int32 Width = 0;
+	int32 Height = 0;
+	OwningController->GetViewportSize(Width, Height);
+	const double Across = Width > 0 ? Location.X / Width : 0.5;
+	const bool bGuardSide = (bMirrorTouch ? 1.0 - Across : Across) < TouchGuardWidth;
+	const FVector2D Position = ToViewportHeights(Location);
+	EmitGestures(TouchGestures.Press(Finger, FPlatformTime::Seconds(), Position.X, Position.Y, bGuardSide));
+}
+
+void UDeathlessInputComponent::OnTouchMove(ETouchIndex::Type Finger, FVector Location)
+{
+	const FVector2D Position = ToViewportHeights(Location);
+	EmitGestures(TouchGestures.Move(Finger, FPlatformTime::Seconds(), Position.X, Position.Y));
+}
+
+void UDeathlessInputComponent::OnTouchRelease(ETouchIndex::Type Finger, FVector Location)
+{
+	EmitGestures(TouchGestures.Release(Finger, FPlatformTime::Seconds()));
+}
+
+void UDeathlessInputComponent::OnScreenLost()
+{
+	EmitGestures(TouchGestures.CancelAll(FPlatformTime::Seconds()));
+}
+
+void UDeathlessInputComponent::EmitGestures(const Deathless::FTouchGestures::FEvents& Gestures)
+{
+	for (const Deathless::FGestureEvent& Gesture : Gestures)
+	{
+		EmitGesture(Gesture);
 	}
 }
 

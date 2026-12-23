@@ -1,8 +1,8 @@
 # DEATHLESS
 
-*The art of the perfect deflection.* A precision sword-combat game in Unreal Engine 5.9, C++ gameplay with Blueprint presentation.
+*The art of the perfect deflection.* A precision sword-combat game for Windows PC and Android in Unreal Engine 5.9, C++ gameplay with Blueprint presentation.
 
-**Status: M0, not finished.** The project files and input code are written. The engine-free rules are tested. **The Unreal code has never been compiled**, because no machine with the engine has been available yet.
+**Status: M0 is not finished; M1's rules have started early.** Timing, deflection, guard, posture and touch gestures are written and tested without the engine. **The Unreal code has never been compiled**, because no machine with the engine has been available yet, and nothing is playable.
 
 | Check | Needs | Command, from this folder |
 |---|---|---|

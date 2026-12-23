@@ -1,14 +1,9 @@
 #include "Logic/GestureRecognizer.h"
-
-#include <cstdio>
+#include "TestSupport.h"
 
 using namespace Deathless;
 
-static int Failures = 0;
-#define EXPECT(Condition) \
-	do { if (!(Condition)) { std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #Condition); ++Failures; } } while (0)
-
-static void QuickPressIsATapStampedAtThePress()
+TEST(QuickPressIsATapStampedAtThePress)
 {
 	FPointerGestureRecognizer R;
 	R.Press(1.0, 0, 0);
@@ -18,7 +13,7 @@ static void QuickPressIsATapStampedAtThePress()
 	EXPECT(!R.Release(1.09)); // duplicate release
 }
 
-static void SwipeFiresOnCrossingNotOnRelease()
+TEST(SwipeFiresOnCrossingNotOnRelease)
 {
 	const struct { double X, Y; ESwipeDirection D; } Cases[] = {
 		{0.1, 0.02, ESwipeDirection::Right}, {-0.1, 0.02, ESwipeDirection::Left},
@@ -35,7 +30,7 @@ static void SwipeFiresOnCrossingNotOnRelease()
 	}
 }
 
-static void OneLongDragIsOneSwipe()
+TEST(OneLongDragIsOneSwipe)
 {
 	FPointerGestureRecognizer R;
 	R.Press(0, 0, 0);
@@ -49,14 +44,14 @@ static void OneLongDragIsOneSwipe()
 	EXPECT(Swipes == 1);
 }
 
-static void SlowDriftIsNotASwipe()
+TEST(SlowDriftIsNotASwipe)
 {
 	FPointerGestureRecognizer R;
 	R.Press(0, 0, 0);
 	for (int I = 1; I <= 120; ++I) { EXPECT(!R.Move(I / 60.0, I * 0.001, 0)); }
 }
 
-static void GuardThenSwipeWithoutReleasing()
+TEST(GuardThenSwipeWithoutReleasing)
 {
 	FPointerGestureRecognizer R;
 	R.Press(0, 0, 0);
@@ -72,7 +67,7 @@ static void GuardThenSwipeWithoutReleasing()
 	EXPECT(End && End->Kind == EGestureKind::HoldEnd);
 }
 
-static void PausingRearmsTheNextSwipe()
+TEST(PausingRearmsTheNextSwipe)
 {
 	FPointerGestureRecognizer R;
 	R.Press(0, 0, 0);
@@ -82,7 +77,7 @@ static void PausingRearmsTheNextSwipe()
 	EXPECT(Back && Back->Direction == ESwipeDirection::Left);
 }
 
-static void SlowFrameLongPressIsNotATap()
+TEST(SlowFrameLongPressIsNotATap)
 {
 	FPointerGestureRecognizer R;
 	R.Press(0, 0, 0);
@@ -90,7 +85,7 @@ static void SlowFrameLongPressIsNotATap()
 }
 
 // The same hand motion must give the same gesture at every frame rate.
-static void SwipeIsFrameRateIndependent()
+TEST(SwipeIsFrameRateIndependent)
 {
 	for (const int Fps : {30, 60, 120, 240})
 	{
@@ -110,7 +105,7 @@ static void SwipeIsFrameRateIndependent()
 	}
 }
 
-static void StickFlickFiresOnceAndIgnoresJitter()
+TEST(StickFlickFiresOnceAndIgnoresJitter)
 {
 	FStickFlickRecognizer R;
 	EXPECT(!R.Update(0.00, 0.5, 0));
@@ -122,17 +117,4 @@ static void StickFlickFiresOnceAndIgnoresJitter()
 	EXPECT(R.Update(0.05, 0, -0.9).has_value());
 }
 
-int main()
-{
-	QuickPressIsATapStampedAtThePress();
-	SwipeFiresOnCrossingNotOnRelease();
-	OneLongDragIsOneSwipe();
-	SlowDriftIsNotASwipe();
-	GuardThenSwipeWithoutReleasing();
-	PausingRearmsTheNextSwipe();
-	SlowFrameLongPressIsNotATap();
-	SwipeIsFrameRateIndependent();
-	StickFlickFiresOnceAndIgnoresJitter();
-	std::printf(Failures ? "%d check(s) failed\n" : "all gesture tests passed\n", Failures);
-	return Failures ? 1 : 0;
-}
+RUN_ALL_TESTS()

@@ -44,6 +44,12 @@ A first estimate at three variants for the actions players repeat most, the low 
 
 A variant counts only if the body or blade takes a different path. Mirrored, recoloured, retimed or re-filmed copies do not count. If the budget falls short, cut directions or families here in the open; do not pad the number.
 
+## Requirements for both platforms
+
+- One source model and one animation set. Android uses lower detail levels and smaller textures of the same assets, never separate ones.
+- Triangle, bone, material and texture budgets for the Pixel 8 are measured with a test character before the final one is commissioned.
+- The silhouette, face and blade must read at phone size.
+
 ## Requirements for combat animation
 
 - 60 FPS source on one shared humanoid skeleton, with the sword on its own bone.
