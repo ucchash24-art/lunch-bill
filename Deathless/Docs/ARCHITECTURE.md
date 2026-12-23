@@ -44,13 +44,31 @@ Class names follow Unreal's convention (`UDeathless…`).
 | `UDeathlessCombatComponent` | Combat state machine; the only place an exchange is resolved | M1 |
 | `UDeathlessHealthComponent`, `UDeathlessPostureComponent` | Their own value and its events | M1 |
 | `ADeathlessPlayerCharacter`, `ADeathlessEnemyCharacter` | Body and component wiring only | M1 |
-| `UDeathlessVariationComponent` | Filters variants by context, weights the rest, penalises the last four used | M2 |
+| `UDeathlessVariationComponent` | Chooses an animation variant; see [Choosing a variant](#choosing-a-variant-planned) | M2 |
 | `UDeathlessComboComponent` | Which follow-ups are legal from the current state | M2 |
-| `UDeathlessAttackDirector` | Enemy pattern choice, memory and pacing | M2 |
+| `UDeathlessAttackDirector` | Enemy pattern choice, memory and pacing; see [Pacing a fight](#pacing-a-fight-planned) | M2 |
+| `UDeathlessCombatAnalytics` | Developer builds only. Records every combat event for the reports in [Testing](TESTING.md#combat-analytics-from-m1) | M1 |
 | `UDeathlessImpactFeedbackSubsystem` | One combat event to sparks, hit-stop, camera, sound and UI together | M3 |
 | `UDeathlessAudioComponent`, `UDeathlessCameraDirector` | Layered sound; framing | M3 |
 
 Attacks, timing windows, variants, enemy behaviour and feedback are Primary Data Assets. Code holds no tuning numbers beyond defaults.
+
+## Choosing a variant (planned)
+
+1. **Remove what is physically wrong.** Check pose, planted foot, blade position, facing, movement direction, distance, enemy position and combat state against the entry conditions stored with each variant.
+2. **Weight what remains** by context, timing quality and how recently it was used, looking back four actions.
+3. **Bridge the join** with a blend or an authored transition clip. Motion warping and IK close small gaps, within a limit set per clip.
+
+If only one variant is valid, it repeats. A believable repeat beats a novel snap. Each forced repeat is logged, and that log is the shopping list for new animation.
+
+## Pacing a fight (planned)
+
+The director plans an *exchange*, not single attacks. It moves between **pressure**, **anticipation** and **recovery**, and gives each exchange an attack family, tempo, distance and defensive demand that differ from recent ones. Exchanges can skip or reorder parts, so none becomes a template.
+
+- **May read, between attacks only:** recent player actions, posture, distance, and its own history.
+- **May change:** which pattern comes next, its spacing, and the length of the opening after it.
+- **May not change:** damage, timing windows, or anything about an attack after wind-up begins.
+- **Both styles must pay.** Aggression earns interrupts and posture pressure. Patience earns counters and longer openings. The director may challenge a habit but never shuts it down.
 
 ## Decisions
 
@@ -62,6 +80,7 @@ Attacks, timing windows, variants, enemy behaviour and feedback are Primary Data
 | A-4 | Combat time is a real-time clock, separate from world time | Hit-stop slows the world. It must not stretch a timing window |
 | A-5 | Every variant of an action reaches its contact pose at the same moment | Otherwise a random choice of animation would change the timing the player learned |
 | A-6 | The director commits to an attack at wind-up and never revises it | It may learn habits between attacks. It may not react to an input it has already seen |
+| A-7 | The combat clock decides whether a blade connects; weapon collision only places the contact effects | A physics sweep can miss at low frame rates. Tests check that the blades visibly meet at the decided moment |
 
 ## Open question for M1
 

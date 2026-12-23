@@ -5,7 +5,7 @@ Ordered by how much damage each could do.
 | ID | Risk | Likelihood | Impact | Response | Find out in |
 |---|---|---|---|---|---|
 | R-1 | No Unreal machine is attached, so nothing in `Source/` outside `Logic` has been compiled, run or seen | Certain now | Blocks M0 | Run `verify.ps1` on a Windows PC with UE 5.9 and fix what it reports | M0 |
-| R-2 | Sword animation at this standard cannot be written as code | Certain | Blocks M5 | Budget for an animator or motion capture; keep M1 to M3 independent of it | M1 |
+| R-2 | Sword animation at this standard cannot be written as code | Certain | Blocks M5 | About 125 clips are needed. Budget for an animator or motion capture; keep M1 and M2 independent of it | M1 |
 | R-3 | Combat is correct but not fun | Medium | Fatal | Hold everything after M3 until strangers ask for another fight | M1 to M3 |
 | R-4 | Late deflections conflict with hits that already landed | Certain | High | Uneven window, hit-stop cover; see [Architecture](ARCHITECTURE.md#open-question-for-m1) | M1 |
 | R-5 | Input arrives once per frame, so at 60 FPS timing is up to 17 ms coarse, a noticeable part of a 75 ms window | High | High | Measure end to end; add a latency setting; consider raw input on Windows | M1 |
@@ -16,4 +16,6 @@ Ordered by how much damage each could do.
 | R-10 | "Pixel" and "smooth anime" treatments clash | Medium | Medium | Limit pixel effects to impacts and transitions; approve in motion | M5 |
 | R-11 | 60 FPS missed because no minimum PC was defined | Medium | Medium | Agree the minimum spec before M5 | M4 |
 | R-12 | Large binary files exceed the Git LFS allowance | Medium | Low | Check the account's limit before art arrives | M4 |
-| R-13 | The repository also holds an unrelated browser game | Certain | Low | Keep everything under `Deathless/`; move to its own repository when convenient | any time |
+| R-13 | M3 must prove feel, but boxes cannot show body weight or varied animation | High | High | Commission or license a small test set before M3: 3 deflections, 2 counters, 3 enemy attacks, 1 stagger | M2 |
+| R-14 | Players feel the adaptive director is cheating | Medium | High | It never touches damage, windows or a committed attack; log every choice with its reason | M2 |
+| R-15 | The repository also holds an unrelated browser game | Certain | Low | Keep everything under `Deathless/`; move to its own repository when convenient | any time |

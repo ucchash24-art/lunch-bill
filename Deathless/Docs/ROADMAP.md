@@ -5,16 +5,31 @@ A milestone closes when its *done when* has been demonstrated in the running gam
 | | Milestone | Done when |
 |---|---|---|
 | **M0** | Foundation | `verify.ps1` passes, and all controls in [Architecture](ARCHITECTURE.md) print the right intent in the running project |
-| **M1** | Core combat, grey boxes | A player can win and lose a fight against one enemy using deflect, guard, evade and counter, and can say why each hit landed |
-| **M2** | Variation | 10,000 simulated exchanges give no illegal transition and no back-to-back repeat where another variant was legal; testers notice the variety unprompted |
+| **M1** | Core combat, grey boxes | A player can win and lose a fight against one enemy using deflect, guard, evade and counter, and can say why each hit landed. Analytics records every fight |
+| **M2** | Variation | The [variation simulation](TESTING.md#variation-from-m2) passes, the director's pacing varies between fights, and testers notice the variety unprompted |
 | **M3** | Combat feel | Someone who has not seen the game chooses to fight again. **Nothing after this starts until it passes** |
-| **M4** | The Ronin | Three phases that play differently, deathblow, defeat and instant rematch |
+| **M4** | The Ronin | Three phases that play differently, deathblow, defeat, instant rematch, and [the first 30 seconds](#the-first-30-seconds) |
 | **M5** | Visual production | One finished arena with finished characters, judged against the agreed art direction in motion |
 | **M6** | Audio production | Layered deflection sound with no audible repeat in a full fight; music follows combat state |
 | **M7** | Game systems | Menus, training, rankings, rebinding, settings and saves survive a restart |
-| **M8** | QA and release | A packaged Windows build holds 60 FPS on the minimum PC |
+| **M8** | QA and release | A packaged Windows build holds 60 FPS on the minimum PC and 120 FPS on the target PC, and the [final quality gate](TESTING.md#final-quality-gate) is signed off |
 
 Art direction and finding an animator should start alongside M1, because both have long lead times. Final assets wait for M3 to pass.
+
+## The first 30 seconds
+
+No title crawl and no tutorial screen. The fight teaches the controls. Built in grey boxes in M3 and finished in M4.
+
+| About | The player | Learns |
+|---|---|---|
+| 0 to 4 s | Sees the Ronin draw, in silhouette, already in control | Who this is |
+| 4 to 9 s | Gets one slow overhead with a single prompt | Read the blade, answer its direction |
+| 9 to 12 s | Lands the deflection; full impact feedback | This is the feeling to chase |
+| 12 to 16 s | Has a clear opening to counter | Defence creates attack |
+| 16 to 22 s | Faces a low sweep, which needs a different answer | One response is not enough |
+| 22 to 30 s | Faces a three-hit exchange with no prompts | They can already do this |
+
+A miss repeats that beat inside the fight with a slower wind-up. It never stops for a message.
 
 ## M0 checklist
 
